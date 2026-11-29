@@ -8,14 +8,17 @@ on:
     branches: ['ci/**']
   workflow_dispatch:
 
+# Only the small publish job can write to the repo; installing and building cannot.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 26
@@ -30,10 +33,29 @@ jobs:
       - name: Install, update and uninstall on this clean machine
         shell: pwsh
         run: ./build/smoke-installer.ps1
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: installer
+          path: |
+            dist/Margin-Setup-*.exe
+            dist/latest.yml
+          if-no-files-found: error
+
+  # Runs no code from the repo or its packages.
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
       # One gh call creates the release and uploads both files.
       - name: Publish release
-        if: github.ref_type == 'tag'
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/Margin-Setup-*.exe dist/latest.yml --title "${GITHUB_REF_NAME#v}" --generate-notes --latest --verify-tag
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" Margin-Setup-*.exe latest.yml --title "${GITHUB_REF_NAME#v}" --generate-notes --latest --verify-tag

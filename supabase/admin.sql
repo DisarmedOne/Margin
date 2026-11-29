@@ -1,17 +1,29 @@
--- Steelfable admin dashboard. Run after groups.sql and papers.sql: SQL Editor > New query > Run.
+-- Steelfable admin dashboard. Run after groups.sql, papers.sql and contact.sql: SQL Editor > New query > Run.
 -- It is safe to run again after an update.
 --
--- Nobody is an admin until you add them. To make an account an admin, sign in to it once, then
--- run this by itself with that address:
---   insert into public.admins (user_id) select id from auth.users where email = 'you@example.com' on conflict do nothing;
--- To remove an admin:
---   delete from public.admins where user_id in (select id from auth.users where email = 'you@example.com');
+-- Every rule is enforced here, not on the web page. The tables are closed to everyone; the only way
+-- in is through the functions below, and each one checks the caller first. To use any of them, the
+-- caller must be an admin AND
+--   * be signed in with an emailed code or Google (never a password),
+--   * have entered a code from their authenticator app in the last 12 hours,
+--   * still have that session (signing out ends access at once, not when the token expires).
+-- Dangerous actions also need a code entered in the last 10 minutes.
 --
--- There is deliberately no function that adds an admin: only the SQL Editor can.
+-- There are two roles. An owner can add and remove admins. Nothing on the website can make or
+-- remove an owner: only the SQL Editor can. To make an account the owner, sign in to it once, then
+-- run this by itself with that address:
+--   insert into public.admins (user_id, role) select id, 'owner' from auth.users where email = 'you@example.com'
+--   on conflict (user_id) do update set role = 'owner';
+--
+-- Lost your authenticator app? Remove it here, then set up a new one on the admin page:
+--   delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'you@example.com');
 
 create table if not exists public.admins (
   user_id uuid primary key references auth.users (id) on delete cascade
 );
+alter table public.admins add column if not exists role text not null default 'admin' check (role in ('owner', 'admin'));
+alter table public.admins add column if not exists added_at timestamptz not null default now();
+alter table public.admins add column if not exists added_by uuid references auth.users (id) on delete set null;
 
 -- One row per email send from the dashboard. No message text and no addresses are kept here.
 create table if not exists public.admin_mail_log (
@@ -25,63 +37,350 @@ create table if not exists public.admin_mail_log (
   sent boolean -- null while sending, or if the result never came back
 );
 
+-- Every change made from the dashboard. No function edits or removes an entry; entries older than a
+-- year are dropped. Only the account id of whoever it was done to is kept, never the address, so
+-- deleting an account leaves no address behind here.
+create table if not exists public.admin_audit (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  admin_id uuid references auth.users (id) on delete set null,
+  action text not null,
+  target_id uuid,
+  detail text not null default ''
+);
+
 alter table public.admins enable row level security;
 alter table public.admin_mail_log enable row level security;
-revoke all on public.admins, public.admin_mail_log from anon, authenticated;
+alter table public.admin_audit enable row level security;
+revoke all on public.admins, public.admin_mail_log, public.admin_audit from anon, authenticated;
 
--- ---------- helper (not callable from outside) ----------
-create or replace function public.admin_require() returns uuid
+drop function if exists public.admin_require();
+
+-- ---------- helpers (not callable from outside) ----------
+create or replace function public.admin_require(p_owner boolean default false, p_fresh boolean default false) returns uuid
 language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_me uuid := auth.uid();
+  v_claims jsonb := coalesce(auth.jwt(), '{}'::jsonb);
+  v_amr jsonb := case when jsonb_typeof(v_claims -> 'amr') = 'array' then v_claims -> 'amr' else '[]'::jsonb end;
+  v_role text;
+  v_code_at numeric;
 begin
-  if auth.uid() is null or not exists (select 1 from public.admins where user_id = auth.uid()) then
+  select role into v_role from public.admins where user_id = v_me;
+  if v_role is null then raise exception 'margin:forbidden'; end if;
+  -- Apps and website never sign in with a password, so such a session did not come from them.
+  if exists (select 1 from jsonb_array_elements(v_amr) m where m ->> 'method' = 'password') then
     raise exception 'margin:forbidden';
   end if;
-  return auth.uid();
+  if not exists (select 1 from auth.sessions s where s.id::text = v_claims ->> 'session_id' and s.user_id = v_me)
+     or exists (select 1 from auth.users u where u.id = v_me and u.banned_until > now()) then
+    raise exception 'margin:signin';
+  end if;
+  select max((m ->> 'timestamp')::numeric) into v_code_at from jsonb_array_elements(v_amr) m where m ->> 'method' = 'totp';
+  if coalesce(v_claims ->> 'aal', '') <> 'aal2' or v_code_at is null or v_code_at < extract(epoch from now()) - 12 * 3600 then
+    raise exception 'margin:mfa';
+  end if;
+  if p_owner and v_role <> 'owner' then raise exception 'margin:owner_only'; end if;
+  if p_fresh and v_code_at < extract(epoch from now()) - 600 then raise exception 'margin:fresh'; end if;
+  return v_me;
 end $$;
 
--- ---------- called by the dashboard ----------
--- shortcut: returns the newest 500 accounts in one answer; add pages when there are more.
+create or replace function public.admin_note(p_admin uuid, p_action text, p_target uuid default null, p_detail text default '') returns void
+language sql security definer set search_path = '' as $$
+  delete from public.admin_audit where at < now() - interval '1 year';
+  insert into public.admin_audit (admin_id, action, target_id, detail) values (p_admin, p_action, p_target, left(p_detail, 300));
+$$;
+
+-- An account an action may be done to. Admins are protected: remove the role first, which only an owner can.
+create or replace function public.admin_target(p_user uuid) returns text
+language plpgsql stable security definer set search_path = '' as $$
+declare v_email text;
+begin
+  select coalesce(email, '') into v_email from auth.users where id = p_user;
+  if v_email is null then raise exception 'margin:nobody'; end if;
+  if exists (select 1 from public.admins where user_id = p_user) then raise exception 'margin:target_admin'; end if;
+  return v_email;
+end $$;
+
+-- ---------- for any signed-in person, about themselves only ----------
+-- Lets the page decide what to show. It says nothing about anyone else and unlocks nothing.
+create or replace function public.admin_status() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('role', (select role from public.admins where user_id = auth.uid()))
+$$;
+
+create or replace function public.my_plans() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('product', product, 'expiresAt', expires_at) order by product), '[]'::jsonb)
+  from public.entitlements where user_id = auth.uid() and (expires_at is null or expires_at > now())
+$$;
+
+-- ---------- reading ----------
 create or replace function public.admin_overview() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare v_me uuid := public.admin_require();
 begin
   return jsonb_build_object(
     'me', v_me,
+    'role', (select role from public.admins where user_id = v_me),
     'totals', (select jsonb_build_object(
         'accounts', count(*),
+        'confirmed', count(*) filter (where email_confirmed_at is not null and coalesce(email, '') <> ''),
         'new7', count(*) filter (where created_at > now() - interval '7 days'),
-        'signedIn7', count(*) filter (where last_sign_in_at > now() - interval '7 days'))
+        'new30', count(*) filter (where created_at > now() - interval '30 days'),
+        'signedIn7', count(*) filter (where last_sign_in_at > now() - interval '7 days'),
+        'suspended', count(*) filter (where banned_until > now()))
       from auth.users),
     'groups', (select count(*) from public.groups),
-    'users', coalesce((select jsonb_agg(to_jsonb(u) order by u."createdAt" desc) from (
-        select a.id,
-               a.email,
-               a.created_at as "createdAt",
-               a.last_sign_in_at as "lastSignIn",
-               coalesce(a.raw_app_meta_data ->> 'provider', 'email') as provider,
-               case when coalesce(a.email, '') = '' then 0
-                    else public.paper_count(public.paper_email_key(a.email)) end as papers,
-               (select count(*) from public.group_members m where m.user_id = a.id) as groups,
-               (select max(m.active_on) from public.group_members m where m.user_id = a.id) as "lastStudied"
-        from auth.users a order by a.created_at desc limit 500) u), '[]'::jsonb),
+    'admins', (select count(*) from public.admins),
+    'papers', (select count(*) from public.paper_usage),
+    'plans', (select jsonb_object_agg(p.product, (select count(*) from public.entitlements e
+          where e.product = p.product and (e.expires_at is null or e.expires_at > now())))
+        from unnest(array['margin', 'indent', 'fluent']) p(product)),
+    -- the same limits as admin_mail_start and contact_slot
+    'mailToday', (select coalesce(sum(recipients), 0) from public.admin_mail_log
+        where at > now() - interval '24 hours' and sent is distinct from false),
+    'contactToday', (select count(*) from public.contact_log where at > now() - interval '24 hours'),
+    'signups', (select jsonb_agg(jsonb_build_object('day', d::date,
+          'n', (select count(*) from auth.users where (created_at at time zone 'utc')::date = d::date)) order by d)
+        from generate_series((now() at time zone 'utc')::date - 13, (now() at time zone 'utc')::date, interval '1 day') d),
     'mail', coalesce((select jsonb_agg(to_jsonb(l) order by l.at desc) from (
         select at, sender, subject, to_everyone as "toEveryone", recipients, sent
         from public.admin_mail_log order by at desc limit 20) l), '[]'::jsonb)
   );
 end $$;
 
--- Picks the recipients here, from real accounts, so the website can never send to an arbitrary address.
--- p_user is one account; leave it out to write to every account.
-create or replace function public.admin_mail_start(p_sender text, p_subject text, p_user uuid default null) returns jsonb
+-- 25 accounts at a time, searched and filtered here so it works with any number of accounts.
+-- p_filter: all, plan, admins or suspended. p_id looks up one account.
+create or replace function public.admin_users(p_search text default '', p_filter text default 'all', p_offset integer default 0, p_id uuid default null) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_find text := lower(btrim(coalesce(p_search, '')));
+  v_result jsonb;
+begin
+  perform public.admin_require();
+  with found as (
+    select a.* from auth.users a
+     where (p_id is null or a.id = p_id)
+       and (v_find = '' or position(v_find in lower(coalesce(a.email, ''))) > 0)
+       and case coalesce(p_filter, 'all')
+             when 'plan' then exists (select 1 from public.entitlements e where e.user_id = a.id and (e.expires_at is null or e.expires_at > now()))
+                              or exists (select 1 from public.paper_unlimited p where p.user_id = a.id)
+             when 'admins' then exists (select 1 from public.admins m where m.user_id = a.id)
+             when 'suspended' then coalesce(a.banned_until > now(), false)
+             else true
+           end
+  ),
+  page as (
+    -- addresses that start with what was typed come first
+    select * from found
+     order by (v_find <> '' and left(lower(coalesce(email, '')), length(v_find)) = v_find) desc, created_at desc, id
+     limit 25 offset greatest(coalesce(p_offset, 0), 0)
+  )
+  select jsonb_build_object(
+    'total', (select count(*) from found),
+    'users', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', a.id,
+        'email', a.email,
+        'createdAt', a.created_at,
+        'lastSignIn', a.last_sign_in_at,
+        'confirmed', a.email_confirmed_at is not null,
+        'provider', coalesce(a.raw_app_meta_data ->> 'provider', 'email'),
+        'suspended', coalesce(a.banned_until > now(), false),
+        'role', (select role from public.admins m where m.user_id = a.id),
+        'sessions', (select count(*) from auth.sessions s where s.user_id = a.id),
+        'papers', case when coalesce(a.email, '') = '' then 0 else public.paper_count(public.paper_email_key(a.email)) end,
+        'paperMax', public.paper_max(),
+        'unlimited', exists (select 1 from public.paper_unlimited p where p.user_id = a.id),
+        'groups', (select count(*) from public.group_members g where g.user_id = a.id),
+        'lastStudied', (select max(g.active_on) from public.group_members g where g.user_id = a.id),
+        'plans', coalesce((select jsonb_agg(jsonb_build_object('product', e.product, 'expiresAt', e.expires_at, 'note', e.note,
+              'grantedAt', e.granted_at, 'active', e.expires_at is null or e.expires_at > now()) order by e.product)
+            from public.entitlements e where e.user_id = a.id), '[]'::jsonb)
+      ) order by (v_find <> '' and left(lower(coalesce(a.email, '')), length(v_find)) = v_find) desc, a.created_at desc, a.id)
+      from page a), '[]'::jsonb)
+  ) into v_result;
+  return v_result;
+end $$;
+
+create or replace function public.admin_admins() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.admin_require();
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'id', m.user_id, 'email', u.email, 'role', m.role, 'addedAt', m.added_at,
+      'addedBy', (select email from auth.users b where b.id = m.added_by),
+      'lastSignIn', u.last_sign_in_at,
+      'authenticator', exists (select 1 from auth.mfa_factors f where f.user_id = m.user_id and f.status = 'verified')
+    ) order by (m.role = 'owner') desc, m.added_at)
+    from public.admins m join auth.users u on u.id = m.user_id), '[]'::jsonb);
+end $$;
+
+-- Group names and the names people chose for themselves. No addresses: a group never has them.
+create or replace function public.admin_groups(p_search text default '', p_offset integer default 0) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_find text := lower(btrim(coalesce(p_search, '')));
+  v_result jsonb;
+begin
+  perform public.admin_require();
+  with found as (select * from public.groups g where v_find = '' or position(v_find in lower(g.name)) > 0),
+  page as (select * from found order by created_at desc, id limit 25 offset greatest(coalesce(p_offset, 0), 0))
+  select jsonb_build_object(
+    'total', (select count(*) from found),
+    'groups', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'createdAt', g.created_at,
+        'members', coalesce((select jsonb_agg(jsonb_build_object('name', m.display_name, 'owner', m.is_owner) order by m.is_owner desc, m.joined_at)
+            from public.group_members m where m.group_id = g.id), '[]'::jsonb)
+      ) order by g.created_at desc, g.id) from page g), '[]'::jsonb)
+  ) into v_result;
+  return v_result;
+end $$;
+
+create or replace function public.admin_activity(p_offset integer default 0) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.admin_require();
+  return jsonb_build_object(
+    'total', (select count(*) from public.admin_audit),
+    'entries', coalesce((select jsonb_agg(to_jsonb(x) order by x.id desc) from (
+        select l.id, l.at, l.action, l.detail, l.target_id as "targetId",
+               (select email from auth.users u where u.id = l.admin_id) as "admin",
+               (select email from auth.users u where u.id = l.target_id) as "target"
+        from public.admin_audit l order by l.id desc limit 50 offset greatest(coalesce(p_offset, 0), 0)) x), '[]'::jsonb));
+end $$;
+
+-- ---------- changing accounts ----------
+-- Gives or updates plans. p_expires null means until removed. Admins may hold plans too.
+create or replace function public.admin_plan_set(p_user uuid, p_products text[], p_expires timestamptz default null, p_note text default '') returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   v_me uuid := public.admin_require();
+  v_product text;
+  v_note text := left(btrim(coalesce(p_note, '')), 200);
+begin
+  if not exists (select 1 from auth.users where id = p_user) then raise exception 'margin:nobody'; end if;
+  if coalesce(cardinality(p_products), 0) = 0 or not p_products <@ array['margin', 'indent', 'fluent'] then raise exception 'margin:plan'; end if;
+  if p_expires is not null and p_expires <= now() then raise exception 'margin:date'; end if;
+  foreach v_product in array p_products loop
+    insert into public.entitlements (user_id, product, expires_at, note, granted_by, granted_at)
+    values (p_user, v_product, p_expires, v_note, v_me, now())
+    on conflict (user_id, product) do update
+      set expires_at = excluded.expires_at, note = excluded.note, granted_by = excluded.granted_by, granted_at = excluded.granted_at;
+    perform public.admin_note(v_me, 'plan.give', p_user, v_product || ' Pro, ' || coalesce('until ' || to_char(p_expires at time zone 'utc', 'YYYY-MM-DD'), 'no end date'));
+  end loop;
+end $$;
+
+create or replace function public.admin_plan_remove(p_user uuid, p_product text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_me uuid := public.admin_require();
+begin
+  delete from public.entitlements where user_id = p_user and product = p_product;
+  if found then perform public.admin_note(v_me, 'plan.remove', p_user, p_product || ' Pro'); end if;
+  -- the older way of lifting Margin's paper limit goes too, or removing the plan would change nothing
+  if p_product = 'margin' then
+    delete from public.paper_unlimited where user_id = p_user;
+    if found then perform public.admin_note(v_me, 'plan.remove', p_user, 'unlimited papers'); end if;
+  end if;
+end $$;
+
+create or replace function public.admin_papers_reset(p_user uuid) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_me uuid := public.admin_require();
+  v_email text;
+  v_removed integer;
+begin
+  select email into v_email from auth.users where id = p_user;
+  if coalesce(v_email, '') = '' then raise exception 'margin:nobody'; end if;
+  delete from public.paper_usage where email_key = public.paper_email_key(v_email);
+  get diagnostics v_removed = row_count;
+  perform public.admin_note(v_me, 'papers.reset', p_user, v_removed || ' cleared');
+  return v_removed;
+end $$;
+
+-- Ends every session. An access token already handed out still works in the apps for up to an hour.
+create or replace function public.admin_sign_out(p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_me uuid := public.admin_require();
+begin
+  perform public.admin_target(p_user);
+  delete from auth.sessions where user_id = p_user;
+  perform public.admin_note(v_me, 'account.signout', p_user);
+end $$;
+
+create or replace function public.admin_suspend(p_user uuid, p_on boolean, p_reason text default '') returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_me uuid := public.admin_require(false, true);
+begin
+  if p_on is null then raise exception 'margin:plan'; end if;
+  perform public.admin_target(p_user);
+  update auth.users set banned_until = case when p_on then now() + interval '100 years' end where id = p_user;
+  if p_on then delete from auth.sessions where user_id = p_user; end if;
+  perform public.admin_note(v_me, case when p_on then 'account.suspend' else 'account.restore' end, p_user, btrim(coalesce(p_reason, '')));
+end $$;
+
+-- The address has to be typed again, so a slip cannot delete the wrong account.
+create or replace function public.admin_delete_user(p_user uuid, p_confirm text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_me uuid := public.admin_require(false, true);
+  v_email text := public.admin_target(p_user);
+begin
+  if v_email = '' or lower(btrim(coalesce(p_confirm, ''))) <> lower(v_email) then raise exception 'margin:confirm'; end if;
+  delete from auth.users where id = p_user;
+  perform public.admin_note(v_me, 'account.delete', p_user);
+end $$;
+
+create or replace function public.admin_group_delete(p_group uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_me uuid := public.admin_require(false, true);
+  v_name text;
+begin
+  delete from public.groups where id = p_group returning name into v_name;
+  if v_name is null then raise exception 'margin:nobody'; end if;
+  perform public.admin_note(v_me, 'group.delete', null, v_name);
+end $$;
+
+-- ---------- admins (owners only) ----------
+create or replace function public.admin_add(p_email text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_me uuid := public.admin_require(true, true);
+  v_user uuid;
+begin
+  -- Only an account that has proved it owns the address.
+  select id into v_user from auth.users
+   where lower(email) = lower(btrim(coalesce(p_email, ''))) and email_confirmed_at is not null and coalesce(banned_until <= now(), true);
+  if v_user is null then raise exception 'margin:nobody'; end if;
+  insert into public.admins (user_id, role, added_by) values (v_user, 'admin', v_me) on conflict (user_id) do nothing;
+  if not found then raise exception 'margin:already'; end if;
+  perform public.admin_note(v_me, 'admin.add', v_user);
+end $$;
+
+create or replace function public.admin_remove(p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_me uuid := public.admin_require(true, true);
+begin
+  delete from public.admins where user_id = p_user and role <> 'owner';
+  if not found then raise exception 'margin:target_admin'; end if;
+  perform public.admin_note(v_me, 'admin.remove', p_user);
+end $$;
+
+-- ---------- email ----------
+-- Picks the recipients here, from real accounts, so the website can never send to an arbitrary address.
+-- p_user is one account; leave it out to write to every account (needs a fresh code).
+create or replace function public.admin_mail_start(p_sender text, p_subject text, p_user uuid default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_me uuid := public.admin_require(false, p_user is null);
   v_emails text[];
   v_today integer;
   v_id bigint;
 begin
   select array_agg(email order by created_at) into v_emails from auth.users
-   where coalesce(email, '') <> '' and email_confirmed_at is not null and (p_user is null or id = p_user);
+   where coalesce(email, '') <> '' and email_confirmed_at is not null
+     and (p_user is null and coalesce(banned_until <= now(), true) or id = p_user);
   if v_emails is null then return jsonb_build_object('error', 'nobody'); end if;
   -- One send at a time, so two together cannot both pass the daily limit.
   perform pg_advisory_xact_lock(hashtext('admin_mail'));
@@ -94,6 +393,7 @@ begin
   insert into public.admin_mail_log (admin_id, sender, subject, to_everyone, recipients)
   values (v_me, left(p_sender, 100), left(p_subject, 200), p_user is null, cardinality(v_emails))
   returning id into v_id;
+  perform public.admin_note(v_me, 'mail.send', p_user, case when p_user is null then 'everyone: ' else '' end || p_subject);
   return jsonb_build_object('id', v_id, 'emails', to_jsonb(v_emails));
 end $$;
 
@@ -104,9 +404,23 @@ begin
   update public.admin_mail_log set sent = p_sent where id = p_id and admin_id = v_me and sent is null;
 end $$;
 
+-- Everything starts closed, then only what a signed-in person may call is opened.
 revoke all on function
-  public.admin_require(), public.admin_overview(), public.admin_mail_start(text, text, uuid), public.admin_mail_done(bigint, boolean)
+  public.admin_require(boolean, boolean), public.admin_note(uuid, text, uuid, text), public.admin_target(uuid),
+  public.admin_status(), public.my_plans(), public.admin_overview(), public.admin_users(text, text, integer, uuid),
+  public.admin_admins(), public.admin_groups(text, integer), public.admin_activity(integer),
+  public.admin_plan_set(uuid, text[], timestamptz, text), public.admin_plan_remove(uuid, text), public.admin_papers_reset(uuid),
+  public.admin_sign_out(uuid), public.admin_suspend(uuid, boolean, text), public.admin_delete_user(uuid, text),
+  public.admin_group_delete(uuid), public.admin_add(text), public.admin_remove(uuid),
+  public.admin_mail_start(text, text, uuid), public.admin_mail_done(bigint, boolean)
 from public, anon, authenticated;
-grant execute on function public.admin_overview(), public.admin_mail_start(text, text, uuid), public.admin_mail_done(bigint, boolean) to authenticated;
+grant execute on function
+  public.admin_status(), public.my_plans(), public.admin_overview(), public.admin_users(text, text, integer, uuid),
+  public.admin_admins(), public.admin_groups(text, integer), public.admin_activity(integer),
+  public.admin_plan_set(uuid, text[], timestamptz, text), public.admin_plan_remove(uuid, text), public.admin_papers_reset(uuid),
+  public.admin_sign_out(uuid), public.admin_suspend(uuid, boolean, text), public.admin_delete_user(uuid, text),
+  public.admin_group_delete(uuid), public.admin_add(text), public.admin_remove(uuid),
+  public.admin_mail_start(text, text, uuid), public.admin_mail_done(bigint, boolean)
+to authenticated;
 
 notify pgrst, 'reload schema';

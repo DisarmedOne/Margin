@@ -3,49 +3,160 @@
 -- throws the test data away. Success reads: ALL ADMIN CHECKS PASSED (nothing was kept)
 do $$
 declare
-  boss uuid := gen_random_uuid();
-  bob uuid := gen_random_uuid();
+  boss uuid := gen_random_uuid(); -- owner
+  amy uuid := gen_random_uuid();  -- becomes an admin
+  bob uuid := gen_random_uuid();  -- ordinary account
+  boss_s uuid := gen_random_uuid();
+  amy_s uuid := gen_random_uuid();
+  bob_s uuid := gen_random_uuid();
+  g uuid;
   r jsonb;
-  stopped boolean;
+  now_s bigint := extract(epoch from now())::bigint;
+  call text;
+  got text;
+  n integer := 0;
+  -- every function that must refuse anyone who is not a fully signed-in admin
+  doors text[] := array[
+    'select public.admin_overview()', 'select public.admin_users()', 'select public.admin_admins()',
+    'select public.admin_groups()', 'select public.admin_activity()',
+    format('select public.admin_plan_set(%L, array[''margin''])', bob), format('select public.admin_plan_remove(%L, ''margin'')', bob),
+    format('select public.admin_papers_reset(%L)', bob), format('select public.admin_sign_out(%L)', bob),
+    format('select public.admin_suspend(%L, true)', bob), format('select public.admin_delete_user(%L, ''x'')', bob),
+    format('select public.admin_group_delete(%L)', bob), 'select public.admin_add(''x@test.invalid'')',
+    format('select public.admin_remove(%L)', bob), format('select public.admin_mail_start(''a'', ''b'', %L)', bob),
+    'select public.admin_mail_done(1, true)'];
 begin
-  insert into auth.users (id, aud, role, email, email_confirmed_at, created_at) values
-    (boss, 'authenticated', 'authenticated', boss || '@test.invalid', now(), now()),
-    (bob, 'authenticated', 'authenticated', bob || '@test.invalid', now(), now());
-  insert into public.admins (user_id) values (boss);
+  insert into auth.users (id, aud, role, email, email_confirmed_at, created_at)
+    select x, 'authenticated', 'authenticated', x || '@test.invalid', now(), now() from unnest(array[boss, amy, bob]) x;
+  insert into auth.sessions (id, user_id, created_at, updated_at) values (boss_s, boss, now(), now()), (amy_s, amy, now(), now()), (bob_s, bob, now(), now());
+  insert into public.admins (user_id, role) values (boss, 'owner');
   delete from public.admin_mail_log; -- undone with everything else
 
-  -- Bob is not an admin: every door is shut
-  perform set_config('request.jwt.claims', json_build_object('sub', bob, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', bob::text, true);
-  stopped := false;
-  begin perform public.admin_overview(); exception when others then stopped := sqlerrm = 'margin:forbidden'; end;
-  assert stopped, 'overview closed';
-  stopped := false;
-  begin perform public.admin_mail_start('a', 'b', bob); exception when others then stopped := sqlerrm = 'margin:forbidden'; end;
-  assert stopped, 'mail closed';
-  stopped := false;
-  begin perform public.admin_mail_done(1, true); exception when others then stopped := sqlerrm = 'margin:forbidden'; end;
-  assert stopped, 'mail result closed';
+  -- who, session, assurance, sign-in method, age of the authenticator code in seconds
+  create function pg_temp.act(p_user uuid, p_session uuid, p_aal text default 'aal2', p_method text default 'otp', p_age bigint default 0) returns void
+  language sql as $f$
+    select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated', 'session_id', p_session, 'aal', p_aal,
+      'amr', json_build_array(json_build_object('method', p_method, 'timestamp', extract(epoch from now())::bigint),
+                              json_build_object('method', 'totp', 'timestamp', extract(epoch from now())::bigint - p_age)))::text, true),
+      set_config('request.jwt.claim.sub', p_user::text, true);
+  $f$;
+  create function pg_temp.error_of(p_sql text) returns text language plpgsql as $f$
+  begin execute p_sql; return 'allowed'; exception when others then return sqlerrm; end $f$;
 
-  -- Boss
-  perform set_config('request.jwt.claims', json_build_object('sub', boss, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', boss::text, true);
-  r := public.admin_overview();
-  assert r ->> 'me' = boss::text, 'knows who is asking';
-  assert (r -> 'totals' ->> 'accounts')::int >= 2, 'counts accounts';
-  assert r -> 'users' -> 0 ? 'papers', 'shows paper count';
-  r := public.admin_mail_start('support@steelfable.com', 'Hello', bob);
-  assert r -> 'emails' = jsonb_build_array(bob || '@test.invalid'), 'one account, its own address';
+  -- Bob is not an admin, even with an authenticator code
+  perform pg_temp.act(bob, bob_s);
+  foreach call in array doors loop
+    got := pg_temp.error_of(call); assert got = 'margin:forbidden', 'stranger: ' || call || ' -> ' || got; n := n + 1;
+  end loop;
+  assert public.admin_status() ->> 'role' is null, 'status of a stranger';
+
+  -- The owner without a code, with an old code, with a password session, or signed out: all shut
+  perform pg_temp.act(boss, boss_s, 'aal1');
+  foreach call in array doors loop
+    got := pg_temp.error_of(call); assert got = 'margin:mfa', 'no code: ' || call || ' -> ' || got;
+  end loop;
+  perform pg_temp.act(boss, boss_s, 'aal2', 'otp', 13 * 3600);
+  assert pg_temp.error_of('select public.admin_overview()') = 'margin:mfa', 'code older than 12 hours';
+  perform pg_temp.act(boss, boss_s, 'aal2', 'password');
+  assert pg_temp.error_of('select public.admin_overview()') = 'margin:forbidden', 'password session';
+  perform pg_temp.act(boss, gen_random_uuid());
+  assert pg_temp.error_of('select public.admin_overview()') = 'margin:signin', 'ended session';
+  perform pg_temp.act(boss, bob_s);
+  assert pg_temp.error_of('select public.admin_overview()') = 'margin:signin', 'someone else''s session';
+
+  -- Dangerous actions need a code from the last 10 minutes
+  perform pg_temp.act(boss, boss_s, 'aal2', 'otp', 700);
+  assert pg_temp.error_of('select public.admin_overview()') = 'allowed', 'reading is fine';
+  foreach call in array array[format('select public.admin_add(%L)', amy || '@test.invalid'), format('select public.admin_remove(%L)', amy),
+      format('select public.admin_suspend(%L, true)', bob), format('select public.admin_delete_user(%L, %L)', bob, bob || '@test.invalid'),
+      format('select public.admin_group_delete(%L)', bob), 'select public.admin_mail_start(''a'', ''b'')'] loop
+    got := pg_temp.error_of(call); assert got = 'margin:fresh', 'needs fresh: ' || call || ' -> ' || got;
+  end loop;
+
+  -- The owner adds an admin
+  perform pg_temp.act(boss, boss_s);
+  assert pg_temp.error_of('select public.admin_add(''nobody@test.invalid'')') = 'margin:nobody', 'unknown address';
+  perform public.admin_add(upper(amy || '@test.invalid'));
+  assert pg_temp.error_of(format('select public.admin_add(%L)', amy || '@test.invalid')) = 'margin:already', 'twice';
+  assert jsonb_array_length(public.admin_admins()) >= 2, 'lists admins';
+
+  -- An admin cannot manage admins, or touch an admin's account
+  perform pg_temp.act(amy, amy_s);
+  assert pg_temp.error_of(format('select public.admin_add(%L)', bob || '@test.invalid')) = 'margin:owner_only', 'add is owner only';
+  assert pg_temp.error_of(format('select public.admin_remove(%L)', amy)) = 'margin:owner_only', 'remove is owner only';
+  foreach call in array array[format('select public.admin_suspend(%L, true)', boss), format('select public.admin_sign_out(%L)', boss),
+      format('select public.admin_delete_user(%L, %L)', boss, boss || '@test.invalid'), format('select public.admin_suspend(%L, true)', amy)] loop
+    got := pg_temp.error_of(call); assert got = 'margin:target_admin', 'admins are protected: ' || call || ' -> ' || got;
+  end loop;
+
+  -- Plans: a Margin plan lifts the paper limit, until it ends or is removed
+  assert pg_temp.error_of(format('select public.admin_plan_set(%L, array[''everything''])', bob)) = 'margin:plan', 'unknown plan';
+  assert pg_temp.error_of(format('select public.admin_plan_set(%L, array[''margin''], now() - interval ''1 day'')', bob)) = 'margin:date', 'past date';
+  perform public.admin_plan_set(bob, array['margin', 'fluent'], now() + interval '30 days', 'friend');
+  perform pg_temp.act(bob, bob_s);
+  assert public.paper_is_unlimited(), 'plan lifts the limit';
+  assert jsonb_array_length(public.my_plans()) = 2, 'sees own plans';
+  update public.entitlements set expires_at = now() - interval '1 second' where user_id = bob and product = 'margin';
+  assert not public.paper_is_unlimited(), 'ended plan does nothing';
+  perform pg_temp.act(amy, amy_s);
+  perform public.admin_plan_set(bob, array['margin']);
+  r := public.admin_users(bob::text, 'plan');
+  assert (r ->> 'total')::int = 1 and jsonb_array_length(r -> 'users' -> 0 -> 'plans') = 2, 'search and filter';
+  perform public.admin_plan_remove(bob, 'margin');
+  perform pg_temp.act(bob, bob_s);
+  assert not public.paper_is_unlimited(), 'removed plan';
+
+  -- Papers, groups
+  perform pg_temp.act(amy, amy_s);
+  insert into public.paper_usage (email_key, paper_key) values (public.paper_email_key(bob || '@test.invalid'), '\x01');
+  assert public.admin_papers_reset(bob) = 1, 'resets the count';
+  insert into public.groups (name, code) values ('Test group', 'TESTTEST') returning id into g;
+  insert into public.group_members (group_id, user_id, display_name, is_owner) values (g, bob, 'Bobby', true);
+  r := public.admin_groups('test group');
+  assert r -> 'groups' -> 0 -> 'members' -> 0 ->> 'name' = 'Bobby' and not r::text like '%@%', 'groups show no addresses';
+  perform public.admin_group_delete(g);
+  assert not exists (select 1 from public.groups where id = g), 'group gone';
+
+  -- Suspend ends sessions; restore; delete needs the address typed
+  perform public.admin_suspend(bob, true, 'spam');
+  assert (select banned_until > now() from auth.users where id = bob), 'suspended';
+  assert not exists (select 1 from auth.sessions where user_id = bob), 'sessions ended';
+  assert (public.admin_users('', 'suspended') ->> 'total')::int >= 1, 'suspended filter';
+  perform public.admin_suspend(bob, false);
+  assert (select banned_until is null from auth.users where id = bob), 'restored';
+  perform public.admin_sign_out(bob);
+  assert pg_temp.error_of(format('select public.admin_delete_user(%L, ''wrong@test.invalid'')', bob)) = 'margin:confirm', 'wrong address';
+  perform public.admin_delete_user(bob, bob || '@test.invalid');
+  assert not exists (select 1 from auth.users where id = bob), 'deleted';
+
+  -- Email
+  r := public.admin_mail_start('support@steelfable.com', 'Hello', amy);
+  assert r -> 'emails' = jsonb_build_array(amy || '@test.invalid'), 'one account, its own address';
   perform public.admin_mail_done((r ->> 'id')::bigint, true);
   assert public.admin_overview() -> 'mail' -> 0 ->> 'sent' = 'true', 'logged';
   assert public.admin_mail_start('a', 'b', gen_random_uuid()) ->> 'error' = 'nobody', 'unknown account';
   insert into public.admin_mail_log (sender, subject, to_everyone, recipients, sent) values ('a', 'b', true, 89, true);
-  assert public.admin_mail_start('a', 'b', bob) ->> 'error' = 'limit', 'daily limit';
+  assert public.admin_mail_start('a', 'b', amy) ->> 'error' = 'limit', 'daily limit';
 
-  assert not has_table_privilege('authenticated', 'public.admins', 'insert'), 'nobody can make themselves admin';
-  assert not has_table_privilege('authenticated', 'public.admin_mail_log', 'select'), 'log closed';
-  assert not has_function_privilege('anon', 'public.admin_overview()', 'execute'), 'signed-out users cannot call';
-  assert not has_function_privilege('authenticated', 'public.admin_require()', 'execute'), 'helper closed';
+  -- The record: what happened is there, with no address stored in it
+  r := public.admin_activity();
+  assert (r ->> 'total')::int >= 10, 'actions recorded';
+  assert not exists (select 1 from public.admin_audit where detail like '%@test.invalid%'), 'no addresses stored';
+
+  -- The owner cannot be removed from the website; an admin can, and loses access at once
+  perform pg_temp.act(boss, boss_s);
+  assert pg_temp.error_of(format('select public.admin_remove(%L)', boss)) = 'margin:target_admin', 'owner stays';
+  perform public.admin_remove(amy);
+  perform pg_temp.act(amy, amy_s);
+  assert pg_temp.error_of('select public.admin_overview()') = 'margin:forbidden', 'removed admin is out';
+
+  -- Nothing is reachable around the functions
+  assert not exists (select 1 from unnest(array['admins', 'admin_mail_log', 'admin_audit', 'entitlements']) t,
+    unnest(array['anon', 'authenticated']) who where has_table_privilege(who, 'public.' || t, 'select,insert,update,delete')), 'tables closed';
+  assert not exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+    where s.nspname = 'public' and (p.proname like 'admin\_%' or p.proname = 'my_plans') and has_function_privilege('anon', p.oid, 'execute')), 'nothing for signed-out users';
+  assert not exists (select 1 from unnest(array['public.admin_require(boolean, boolean)', 'public.admin_note(uuid, text, uuid, text)', 'public.admin_target(uuid)']) f
+    where has_function_privilege('authenticated', f, 'execute')), 'helpers closed';
 
   raise exception 'ALL ADMIN CHECKS PASSED (nothing was kept)';
 end $$;

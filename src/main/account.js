@@ -153,4 +153,7 @@ async function signOut(session) {
   }
 }
 
-module.exports = { PROJECT, KEY, refresh, sendCode, verifyCode, signInWithGoogle, cancelGoogle, signOut, deleteAccount };
+// The Pro plans running on this account.
+const myPlans = (token) => post(`${PROJECT}/rest/v1/rpc/my_plans`, {}, token);
+
+module.exports = { PROJECT, KEY, myPlans, refresh, sendCode, verifyCode, signInWithGoogle, cancelGoogle, signOut, deleteAccount };

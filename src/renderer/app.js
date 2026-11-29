@@ -1,3 +1,4 @@
+import { proName } from './plan.js';
 import { h, iconEl, api, toast, setSound, plain, sound } from './ui.js';
 import { t, tn, setLang } from './i18n.js';
 import welcome from './views/welcome.js';
@@ -108,6 +109,17 @@ function checkPlan() {
   const who = S.account?.email ?? '';
   if (who === planFor) return;
   planFor = who;
+  // For the sidebar: undefined while unknown (it then says nothing), null on the free plan.
+  S.planName = who ? undefined : null;
+  if (who) {
+    api(window.margin.plan())
+      .then((plans) => {
+        if (planFor !== who) return;
+        S.planName = proName(plans);
+        renderSidebar();
+      })
+      .catch(() => {});
+  }
   const had = S.unlimited;
   S.unlimited = false;
   if (had) renderSidebar();
@@ -166,13 +178,17 @@ function renderSidebar() {
             h('span', {}, timer.state.left !== null ? t('Paused') : timer.state.phase === 'break' ? t('Break') : t('Focusing')),
             h('b', { 'data-focus-time': '' }, timer.left()),
           ),
-      // Everyone is on the free plan until paid plans exist, except accounts without a limit.
-      S.unlimited ? null : h(
-        'div.plan',
-        {},
-        h('span.label', {}, t('Free plan')),
-        h('button.btn.sm', { type: 'button', onclick: () => window.margin.openPricing() }, t('Upgrade')),
-      ),
+      // Pro by name. Otherwise the free plan, except for accounts without a limit.
+      S.planName
+        ? h('div.plan', {}, h('span.label', {}, S.planName))
+        : S.unlimited || S.planName === undefined
+          ? null
+          : h(
+              'div.plan',
+              {},
+              h('span.label', {}, t('Free plan')),
+              h('button.btn.sm', { type: 'button', onclick: () => window.margin.openPricing() }, t('Upgrade')),
+            ),
       h(
         `div.goal${met ? '.met' : ''}`,
         { title: met ? t('Daily goal reached') : t("{n} XP to today's goal", { n: goal - today }) },
@@ -253,9 +269,14 @@ function showUpdate({ version, current }) {
 }
 
 function translateStatic() {
+  document.getElementById('exit-full').textContent = `${t('Exit full screen')} · F11`;
   document.querySelector('.drop-overlay .label').textContent = t('Drop to add');
   document.querySelector('.drop-overlay .h2').textContent = t('Let go of the file anywhere');
 }
+
+// Registered before the app starts, so a reload in full screen still shows the way out.
+document.getElementById('exit-full').onclick = () => window.margin.toggleFullScreen();
+window.margin.onFullScreen((on) => document.body.classList.toggle('fullscreen', on));
 
 async function boot() {
   const data = await api(window.margin.boot());

@@ -7,6 +7,7 @@ const ai = require('./ai');
 const srs = require('./srs');
 const updater = require('./updater');
 const account = require('./account');
+const plan = require('./plan');
 const sources = require('./sources');
 const studyGroups = require('./groups');
 const { cardsCsv } = require('./cards-csv');
@@ -32,6 +33,8 @@ function paintTitleBar() {
   win.setBackgroundColor(c.color);
 }
 
+const toggleFullScreen = () => win?.setFullScreen(!win.isFullScreen());
+
 function createWindow() {
   const c = BAR[isDark() ? 'dark' : 'light'];
   win = new BrowserWindow({
@@ -47,6 +50,15 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
   win.once('ready-to-show', () => win.show());
+  // There is no menu, so F11 is wired up here.
+  win.webContents.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown' || input.key !== 'F11') return;
+    e.preventDefault();
+    if (!input.isAutoRepeat) toggleFullScreen();
+  });
+  win.on('enter-full-screen', () => emit('fullscreen', true));
+  win.on('leave-full-screen', () => emit('fullscreen', false));
+  win.webContents.on('did-finish-load', () => emit('fullscreen', win.isFullScreen()));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.loadFile(path.join(__dirname, '../renderer/index.html'));
@@ -596,6 +608,8 @@ async function accessToken() {
   return renewing;
 }
 
+const accountPlan = async () => plan.describe(await account.myPlans(await accessToken()));
+
 const groupsApi = studyGroups.client(accessToken, () => S().profile);
 const limitApi = paperLimit.client(accessToken);
 const guestLimit = paperLimit.local(() => S().guestPapers, () => store.save());
@@ -713,6 +727,10 @@ function registerIpc() {
   handle('account:google', accountGoogle);
   handle('account:google-cancel', () => account.cancelGoogle());
   handle('account:signout', accountSignOut);
+  handle('account:plan', accountPlan);
+  handle('window:fullscreen', () => {
+    toggleFullScreen();
+  });
   handle('account:delete', accountDelete);
   handle('review:pool', () => {
     // Random cards for the lightning round; scheduling is untouched.
@@ -769,6 +787,7 @@ function registerIpc() {
     return publicPaper(p);
   });
   handle('papers:remove', async (id) => {
+    findPaper(id); // only a paper in the library may name a folder to delete
     S().papers = S().papers.filter((p) => p.id !== id);
     S().cards = S().cards.filter((c) => c.paperId !== id);
     S().removedCards = S().removedCards.filter((c) => !c.startsWith(`${id}:`));

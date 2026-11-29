@@ -96,6 +96,17 @@
     setSettings: async (p) => ok({ ...Object.assign(mockSettings, p) }),
     cardPool: async () => ok([['What is the testing effect?','Recalling information strengthens memory more than restudying it.'],['What is the spacing effect?','Spreading study over time beats massing it in one session.'],['What is hypercorrection?','Confident errors are corrected more strongly than unsure ones.'],['What is interleaving?','Mixing related topics in one session improves later recall.'],['What did students predict?','That re-reading would work better than self-testing.']].map(([front, back], i) => ({ id: 'k' + i, front, back }))),
     paperUsage: async () => ok({ used: 2, max: 3 }),
+    // ?plan=max | margin | other | fail, free without it
+    plan: async () => {
+      await wait(300);
+      const wanted = new URLSearchParams(location.search).get('plan');
+      if (wanted === 'fail') return { ok: false, error: { message: 'Cannot reach Steelfable. Check your internet connection.' } };
+      const end = new Date(Date.now() + 30 * 864e5).toISOString();
+      const pro = (product, expiresAt = end) => ({ product, expiresAt, daysLeft: expiresAt ? 30 : null });
+      return ok({ max: [pro('margin'), pro('indent'), pro('fluent')], margin: [pro('margin', null)], other: [pro('fluent')] }[wanted] ?? []);
+    },
+    toggleFullScreen: async () => ok(document.body.classList.toggle('fullscreen')),
+    onFullScreen: () => {},
     listCards: async () => ok({ cards: cards.map((c) => ({ ...c })), profile }),
     saveCard: async (x) => {
       if (!x.front.trim() || !x.back.trim()) return { ok: false, error: { message: 'A card needs a question and an answer.' } };

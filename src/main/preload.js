@@ -17,6 +17,11 @@ contextBridge.exposeInMainWorld('margin', {
     ipcRenderer.once('google-return', () => cb());
   },
   signOut: () => call('account:signout'),
+  plan: () => call('account:plan'),
+  toggleFullScreen: () => call('window:fullscreen'),
+  onFullScreen: (cb) => {
+    ipcRenderer.on('fullscreen', (_e, on) => cb(on));
+  },
   deleteAccount: () => call('account:delete'),
   pickFiles: () => call('papers:pick'),
   addPaper: (paths, options) => call('papers:add', paths, options),

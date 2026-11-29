@@ -1,5 +1,6 @@
 import { h, api, toast, iconEl, PROVIDER_COPY } from '../ui.js';
 import { t } from '../i18n.js';
+import { planCard } from '../plan.js';
 
 // The open section, kept so leaving Settings and coming back lands in the same place.
 let tab = 'account';
@@ -204,8 +205,18 @@ export default function settings(root, S, ctx) {
 
   const button = (label, onclick, attrs = {}) => h('div', {}, h('button.btn.sm.secondary', { type: 'button', onclick, ...attrs }, label));
 
+  // Made once each time Settings opens, so changing a setting doesn't ask the server again.
+  let plan = null;
+  const planBlock = () =>
+    (plan ??= planCard({
+      load: S.account ? () => api(window.margin.plan()) : null,
+      gives: t('No limit on new papers.'),
+      free: t('Paid plans are not available yet.'),
+      upgrade: () => window.margin.openPricing(),
+    }));
+
   const accountRows = () => [
-        row(t('Your plan'), t('Free plan. Paid plans are not available yet.'), button(t('Upgrade'), () => window.margin.openPricing())),
+        row(t('Your plan'), t('Plans belong to your Steelfable account.'), planBlock()),
         row(
           t('Steelfable account'),
           t('Your papers and progress stay on this computer.'),
@@ -278,6 +289,7 @@ export default function settings(root, S, ctx) {
   ];
 
   const lookRows = () => [
+        row(t('Full screen'), t('Fill the whole screen. Press F11 at any time to switch.'), button(t('Switch full screen'), () => window.margin.toggleFullScreen())),
         row(
           t('Reading size'),
           t('Text size for passages, questions and answers.'),

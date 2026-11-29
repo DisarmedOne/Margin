@@ -725,3 +725,17 @@ h1, h2, h3 { margin: 0; color: var(--ink); font-family: var(--serif); font-weigh
   .sidecard { gap: var(--s2); }
   .sidecard .label[style] { margin-top: 0 !important; }
 }
+
+/* ---------- plan card and full screen ---------- */
+.pro-card { display: grid; gap: 8px; justify-items: start; padding: 18px 20px; background: var(--surface); border: 1px solid var(--rule); }
+.pro-card.pro { border-left: 3px solid var(--accent); }
+.plan-name { margin: 0; font: 700 24px/1.2 var(--serif); color: var(--ink); }
+.plan-dates { justify-self: stretch; display: grid; gap: 10px; margin: 6px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); }
+.plan-dates div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.plan-dates dt { font: 500 11px/1.4 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+.plan-dates dd { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; margin: 0; }
+.plan-dates dd b { font-weight: 600; color: var(--ink); }
+.plan-dates dd span { font: 12px var(--mono); color: var(--ink-3); }
+/* Windows hides its own window buttons in full screen, so the app offers the way out. */
+.exit-full { display: none; position: fixed; top: 8px; right: 12px; z-index: 55; height: 28px; padding: 0 12px; background: var(--surface); border: 1px solid var(--rule-strong); color: var(--ink); font: 500 12px var(--sans); cursor: pointer; -webkit-app-region: no-drag; }
+body.fullscreen .exit-full { display: block; }

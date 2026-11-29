@@ -37,6 +37,19 @@ create table if not exists public.paper_unlimited (
 alter table public.paper_unlimited enable row level security;
 revoke all on public.paper_unlimited from anon, authenticated;
 
+-- Paid plans given to an account, from the admin dashboard (admin.sql). A Margin plan lifts the paper limit.
+create table if not exists public.entitlements (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  product text not null check (product in ('margin', 'indent', 'fluent')),
+  expires_at timestamptz, -- null: until removed
+  note text not null default '' check (char_length(note) <= 200),
+  granted_by uuid references auth.users (id) on delete set null,
+  granted_at timestamptz not null default now(),
+  primary key (user_id, product)
+);
+alter table public.entitlements enable row level security;
+revoke all on public.entitlements from anon, authenticated;
+
 alter table public.paper_usage enable row level security;
 alter table public.paper_secret enable row level security;
 revoke all on public.paper_usage, public.paper_secret from anon, authenticated;
@@ -85,6 +98,8 @@ end $$;
 create or replace function public.paper_is_unlimited() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.paper_unlimited where user_id = auth.uid())
+      or exists (select 1 from public.entitlements
+                  where user_id = auth.uid() and product = 'margin' and (expires_at is null or expires_at > now()))
 $$;
 
 -- ---------- called by the app ----------
