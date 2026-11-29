@@ -666,4 +666,6 @@ export default {
   'Pro in Margin, Indent and Fluent.': 'Margin、Indent 和 Fluent 均为 Pro。',
   'Switch full screen': '切换全屏',
   '{n} day left|{n} days left': { other: '还剩 {n} 天' },
+  'Forward': '前进',
+  'Show or hide the sidebar': '显示或隐藏侧边栏',
 };

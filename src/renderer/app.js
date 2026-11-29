@@ -1,4 +1,5 @@
 import { proName } from './plan.js';
+import { makeTopbar } from './topbar.js';
 import { h, iconEl, api, toast, setSound, plain, sound } from './ui.js';
 import { t, tn, setLang } from './i18n.js';
 import welcome from './views/welcome.js';
@@ -83,6 +84,24 @@ const ctx = {
   },
 };
 
+const PAGES = { library: 'Library', add: 'Library', review: 'Review', cards: 'Review', exams: 'Exams', practice: 'Study tools', groups: 'Groups', progress: 'Progress', settings: 'Settings' };
+const pageTitle = (route) => {
+  if (route.name === 'paper') {
+    const paper = S.papers.find((p) => p.id === route.id);
+    return paper?.outline?.title ? plain(paper.outline.title) : t('Library');
+  }
+  return PAGES[route.name] ? t(PAGES[route.name]) : '';
+};
+const updateTopbar = makeTopbar({
+  el: document.getElementById('topbar'),
+  go: (route) => ctx.go(route),
+  title: pageTitle,
+  focus: FOCUS,
+  skip: new Set(['add']),
+  // A deleted paper is not somewhere to go back to.
+  alive: (route) => route.name !== 'paper' || S.papers.some((p) => p.id === route.id),
+});
+
 function render() {
   // Checked here, in one place: nothing opens until someone has signed in or chosen "Not now".
   if (!S.account && !S.guest) S.route = { name: 'signin' };
@@ -95,6 +114,7 @@ function render() {
     document.getElementById('shell').classList.toggle('focus', FOCUS.has(S.route.name));
     renderSidebar();
     checkPlan();
+    updateTopbar(S.route);
     cleanup = views[S.route.name](view, S, ctx) || null;
   };
   // Cross-fade between pages instead of snapping; the sidebar stays put (see ::view-transition in styles.css).

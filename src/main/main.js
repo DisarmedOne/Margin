@@ -29,7 +29,7 @@ function isDark() {
 function paintTitleBar() {
   if (!win) return;
   const c = BAR[isDark() ? 'dark' : 'light'];
-  win.setTitleBarOverlay({ ...c, height: 44 });
+  win.setTitleBarOverlay({ ...c, height: 39 });
   win.setBackgroundColor(c.color);
 }
 
@@ -45,7 +45,7 @@ function createWindow() {
     show: false,
     backgroundColor: c.color,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { ...c, height: 44 },
+    titleBarOverlay: { ...c, height: 39 },
     icon: path.join(__dirname, '../../build/icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });

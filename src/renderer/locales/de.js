@@ -666,4 +666,6 @@ export default {
   'Pro in Margin, Indent and Fluent.': 'Pro in Margin, Indent und Fluent.',
   'Switch full screen': 'Vollbild umschalten',
   '{n} day left|{n} days left': { one: 'Noch {n} Tag', other: 'Noch {n} Tage' },
+  'Forward': 'Vor',
+  'Show or hide the sidebar': 'Seitenleiste ein- oder ausblenden',
 };

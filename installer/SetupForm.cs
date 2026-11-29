@@ -311,8 +311,24 @@ namespace MarginSetup
             var mw = g.MeasureString("M", fBig, PointF.Empty, StringFormat.GenericTypographic).Width;
             g.FillRectangle(Brush(Accent), 26 + mw + 10, 196, 14, 14);
 
-            Tracked(g, uninstall ? "UNINSTALL" : update ? "UPDATE" : "SETUP", fLabel, Ink3, 36, 392);
-            g.DrawString(uninstall ? "Thanks for\nreading with us." : update ? "A fresh edition\nis on its way." : "Study papers\nby playing them.", fSideLine, Brush(Ink), 34, 410);
+            Tracked(g, uninstall ? "UNINSTALL" : update ? "UPDATE" : "SETUP", fLabel, Ink3, 36, 350);
+            g.DrawString(uninstall ? "Thanks for\nreading with us." : update ? "A fresh edition\nis on its way." : "Study papers\nby playing them.", fSideLine, Brush(Ink), 34, 368);
+            DrawMaker(g);
+        }
+
+        // "by Steelfable", with the studio's mark: a slate square holding an S and a small block.
+        void DrawMaker(Graphics g)
+        {
+            using (var p = new Pen(Rule, 1)) g.DrawLine(p, 36, 424, Side - 32, 424);
+            var format = StringFormat.GenericTypographic;
+            g.DrawString("by", fSmall, Brush(Ink3), 36, 441, format);
+            const float x = 58, y = 436, size = 24;
+            using (var b = new SolidBrush(Hex("3D5A73"))) g.FillRectangle(b, x, y, size, size);
+            using (var f = new Font("Georgia", 19, FontStyle.Bold, GraphicsUnit.Pixel))
+                g.DrawString("S", f, Brush(Hex("F9FAFA")), x + 3.2f, y + 1.2f, format);
+            using (var b = new SolidBrush(Hex("F9FAFA"))) g.FillRectangle(b, x + 16.5f, y + 15.5f, 3.5f, 3.5f);
+            using (var f = new Font("Georgia", 16, FontStyle.Bold, GraphicsUnit.Pixel))
+                g.DrawString("Steelfable", f, Brush(Ink), x + size + 9, 438.5f, format);
         }
 
         void CloseButton(Graphics g)

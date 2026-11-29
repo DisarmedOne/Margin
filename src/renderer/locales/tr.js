@@ -666,4 +666,6 @@ export default {
   'Pro in Margin, Indent and Fluent.': 'Margin, Indent ve Fluent’te Pro.',
   'Switch full screen': 'Tam ekranı aç veya kapat',
   '{n} day left|{n} days left': { one: '{n} gün kaldı', other: '{n} gün kaldı' },
+  'Forward': 'İleri',
+  'Show or hide the sidebar': 'Kenar çubuğunu göster veya gizle',
 };

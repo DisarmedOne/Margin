@@ -666,4 +666,6 @@ export default {
   'Pro in Margin, Indent and Fluent.': 'Pro in Margin, Indent en Fluent.',
   'Switch full screen': 'Volledig scherm aan of uit',
   '{n} day left|{n} days left': { one: 'Nog {n} dag', other: 'Nog {n} dagen' },
+  'Forward': 'Vooruit',
+  'Show or hide the sidebar': 'Zijbalk tonen of verbergen',
 };

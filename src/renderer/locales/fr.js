@@ -666,4 +666,6 @@ export default {
   'Pro in Margin, Indent and Fluent.': 'Pro dans Margin, Indent et Fluent.',
   'Switch full screen': 'Basculer en plein écran',
   '{n} day left|{n} days left': { one: 'Encore {n} jour', other: 'Encore {n} jours' },
+  'Forward': 'Suivant',
+  'Show or hide the sidebar': 'Afficher ou masquer la barre latérale',
 };

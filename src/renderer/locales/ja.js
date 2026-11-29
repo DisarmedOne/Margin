@@ -666,4 +666,6 @@ export default {
   'Pro in Margin, Indent and Fluent.': 'Margin、Indent、Fluent で Pro。',
   'Switch full screen': '全画面表示を切り替え',
   '{n} day left|{n} days left': { other: '残り{n}日' },
+  'Forward': '進む',
+  'Show or hide the sidebar': 'サイドバーの表示を切り替え',
 };

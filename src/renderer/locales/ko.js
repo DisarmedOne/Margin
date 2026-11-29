@@ -666,4 +666,6 @@ export default {
   'Pro in Margin, Indent and Fluent.': 'Margin, Indent, Fluent의 Pro.',
   'Switch full screen': '전체 화면 전환',
   '{n} day left|{n} days left': { other: '{n}일 남음' },
+  'Forward': '앞으로',
+  'Show or hide the sidebar': '사이드바 표시 또는 숨기기',
 };

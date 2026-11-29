@@ -667,4 +667,6 @@ export default {
   'Pro in Margin, Indent and Fluent.': 'Pro в Margin, Indent и Fluent.',
   'Switch full screen': 'Переключить полный экран',
   '{n} day left|{n} days left': { one: 'Остался {n} день', few: 'Осталось {n} дня', many: 'Осталось {n} дней', other: 'Осталось {n} дня' },
+  'Forward': 'Вперёд',
+  'Show or hide the sidebar': 'Показать или скрыть боковую панель',
 };

@@ -667,4 +667,6 @@ export default {
   'Pro in Margin, Indent and Fluent.': 'Pro في Margin وIndent وFluent.',
   'Switch full screen': 'تبديل ملء الشاشة',
   '{n} day left|{n} days left': { zero: 'متبقٍّ {n} يوم', one: 'متبقٍّ يوم واحد', two: 'متبقٍّ يومان', few: 'متبقٍّ {n} أيام', many: 'متبقٍّ {n} يومًا', other: 'متبقٍّ {n} يوم' },
+  'Forward': 'إلى الأمام',
+  'Show or hide the sidebar': 'إظهار الشريط الجانبي أو إخفاؤه',
 };

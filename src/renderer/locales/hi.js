@@ -666,4 +666,6 @@ export default {
   'Pro in Margin, Indent and Fluent.': 'Margin, Indent और Fluent में Pro।',
   'Switch full screen': 'फ़ुल स्क्रीन बदलें',
   '{n} day left|{n} days left': { one: '{n} दिन बाकी', other: '{n} दिन बाकी' },
+  'Forward': 'आगे',
+  'Show or hide the sidebar': 'साइडबार दिखाएँ या छिपाएँ',
 };
