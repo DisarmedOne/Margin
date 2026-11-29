@@ -49,6 +49,21 @@ create table if not exists public.admin_audit (
   detail text not null default ''
 );
 
+-- Emails to everyone that wait for an admin. Nothing here is ever sent by itself: an admin opens one,
+-- reads it and sends it like any other email to everyone.
+create table if not exists public.admin_drafts (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  sender text not null check (sender like '%@steelfable.com'),
+  subject text not null check (char_length(subject) between 1 and 150),
+  body text not null check (char_length(body) between 1 and 10000),
+  reason text not null default '' check (char_length(reason) <= 300), -- why it was written
+  status text not null default 'waiting' check (status in ('waiting', 'sent', 'discarded'))
+);
+alter table public.admin_mail_log add column if not exists draft_id bigint references public.admin_drafts (id) on delete set null;
+
+alter table public.admin_drafts enable row level security;
+revoke all on public.admin_drafts from anon, authenticated;
 alter table public.admins enable row level security;
 alter table public.admin_mail_log enable row level security;
 alter table public.admin_audit enable row level security;
@@ -146,7 +161,10 @@ begin
         from generate_series((now() at time zone 'utc')::date - 13, (now() at time zone 'utc')::date, interval '1 day') d),
     'mail', coalesce((select jsonb_agg(to_jsonb(l) order by l.at desc) from (
         select at, sender, subject, to_everyone as "toEveryone", recipients, sent
-        from public.admin_mail_log order by at desc limit 20) l), '[]'::jsonb)
+        from public.admin_mail_log order by at desc limit 20) l), '[]'::jsonb),
+    'drafts', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'createdAt', d.created_at, 'sender', d.sender,
+          'subject', d.subject, 'text', d.body, 'reason', d.reason) order by d.id)
+        from public.admin_drafts d where d.status = 'waiting'), '[]'::jsonb)
   );
 end $$;
 
@@ -370,7 +388,9 @@ end $$;
 -- ---------- email ----------
 -- Picks the recipients here, from real accounts, so the website can never send to an arbitrary address.
 -- p_user is one account; leave it out to write to every account (needs a fresh code).
-create or replace function public.admin_mail_start(p_sender text, p_subject text, p_user uuid default null) returns jsonb
+-- p_draft says which waiting draft this is. It is taken here, in the same step, so it cannot go out twice.
+drop function if exists public.admin_mail_start(text, text, uuid);
+create or replace function public.admin_mail_start(p_sender text, p_subject text, p_user uuid default null, p_draft bigint default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_me uuid := public.admin_require(false, p_user is null);
@@ -390,8 +410,14 @@ begin
   if v_today + cardinality(v_emails) > 90 then
     return jsonb_build_object('error', 'limit', 'left', greatest(90 - v_today, 0), 'needed', cardinality(v_emails));
   end if;
-  insert into public.admin_mail_log (admin_id, sender, subject, to_everyone, recipients)
-  values (v_me, left(p_sender, 100), left(p_subject, 200), p_user is null, cardinality(v_emails))
+  if p_draft is not null then
+    -- a draft is for everyone, so a test to one account never uses it up
+    if p_user is not null then raise exception 'margin:draft'; end if;
+    update public.admin_drafts set status = 'sent' where id = p_draft and status = 'waiting';
+    if not found then return jsonb_build_object('error', 'draft'); end if;
+  end if;
+  insert into public.admin_mail_log (admin_id, sender, subject, to_everyone, recipients, draft_id)
+  values (v_me, left(p_sender, 100), left(p_subject, 200), p_user is null, cardinality(v_emails), p_draft)
   returning id into v_id;
   perform public.admin_note(v_me, 'mail.send', p_user, case when p_user is null then 'everyone: ' else '' end || p_subject);
   -- names: address to first name, for {name} in the message. Only those who gave one are listed.
@@ -402,9 +428,24 @@ end $$;
 
 create or replace function public.admin_mail_done(p_id bigint, p_sent boolean) returns void
 language plpgsql security definer set search_path = '' as $$
-declare v_me uuid := public.admin_require();
+declare
+  v_me uuid := public.admin_require();
+  v_draft bigint;
 begin
-  update public.admin_mail_log set sent = p_sent where id = p_id and admin_id = v_me and sent is null;
+  update public.admin_mail_log set sent = p_sent where id = p_id and admin_id = v_me and sent is null returning draft_id into v_draft;
+  -- Only a clear "not sent" puts a draft back. An unknown result leaves it used, so it is not sent twice.
+  if p_sent is false then update public.admin_drafts set status = 'waiting' where id = v_draft and status = 'sent'; end if;
+end $$;
+
+create or replace function public.admin_draft_discard(p_id bigint) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_me uuid := public.admin_require();
+  v_subject text;
+begin
+  update public.admin_drafts set status = 'discarded' where id = p_id and status = 'waiting' returning subject into v_subject;
+  if v_subject is null then raise exception 'margin:draft'; end if;
+  perform public.admin_note(v_me, 'draft.discard', null, v_subject);
 end $$;
 
 -- Everything starts closed, then only what a signed-in person may call is opened.
@@ -415,7 +456,7 @@ revoke all on function
   public.admin_plan_set(uuid, text[], timestamptz, text), public.admin_plan_remove(uuid, text), public.admin_papers_reset(uuid),
   public.admin_sign_out(uuid), public.admin_suspend(uuid, boolean, text), public.admin_delete_user(uuid, text),
   public.admin_group_delete(uuid), public.admin_add(text), public.admin_remove(uuid),
-  public.admin_mail_start(text, text, uuid), public.admin_mail_done(bigint, boolean)
+  public.admin_mail_start(text, text, uuid, bigint), public.admin_mail_done(bigint, boolean), public.admin_draft_discard(bigint)
 from public, anon, authenticated;
 grant execute on function
   public.admin_status(), public.my_plans(), public.admin_overview(), public.admin_users(text, text, integer, uuid),
@@ -423,7 +464,7 @@ grant execute on function
   public.admin_plan_set(uuid, text[], timestamptz, text), public.admin_plan_remove(uuid, text), public.admin_papers_reset(uuid),
   public.admin_sign_out(uuid), public.admin_suspend(uuid, boolean, text), public.admin_delete_user(uuid, text),
   public.admin_group_delete(uuid), public.admin_add(text), public.admin_remove(uuid),
-  public.admin_mail_start(text, text, uuid), public.admin_mail_done(bigint, boolean)
+  public.admin_mail_start(text, text, uuid, bigint), public.admin_mail_done(bigint, boolean), public.admin_draft_discard(bigint)
 to authenticated;
 
 notify pgrst, 'reload schema';

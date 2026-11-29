@@ -15,6 +15,7 @@ declare
   call text;
   got text;
   n integer := 0;
+  d bigint;
   -- every function that must refuse anyone who is not a fully signed-in admin
   doors text[] := array[
     'select public.admin_overview()', 'select public.admin_users()', 'select public.admin_admins()',
@@ -24,7 +25,7 @@ declare
     format('select public.admin_suspend(%L, true)', bob), format('select public.admin_delete_user(%L, ''x'')', bob),
     format('select public.admin_group_delete(%L)', bob), 'select public.admin_add(''x@test.invalid'')',
     format('select public.admin_remove(%L)', bob), format('select public.admin_mail_start(''a'', ''b'', %L)', bob),
-    'select public.admin_mail_done(1, true)'];
+    'select public.admin_mail_done(1, true)', 'select public.admin_draft_discard(1)'];
 begin
   insert into auth.users (id, aud, role, email, email_confirmed_at, created_at)
     select x, 'authenticated', 'authenticated', x || '@test.invalid', now(), now() from unnest(array[boss, amy, bob]) x;
@@ -137,6 +138,19 @@ begin
   perform public.admin_mail_done((r ->> 'id')::bigint, true);
   assert public.admin_overview() -> 'mail' -> 0 ->> 'sent' = 'true', 'logged';
   assert public.admin_mail_start('a', 'b', gen_random_uuid()) ->> 'error' = 'nobody', 'unknown account';
+
+  -- Drafts: sent once at most, back in the list only after a clear "not sent"
+  insert into public.admin_drafts (sender, subject, body) values ('updates@steelfable.com', 'Draft', 'Hi {name}') returning id into d;
+  assert exists (select 1 from jsonb_array_elements(public.admin_overview() -> 'drafts') x where (x ->> 'id')::bigint = d), 'draft waits';
+  assert pg_temp.error_of(format('select public.admin_mail_start(''a'', ''b'', %L, %s)', amy, d)) = 'margin:draft', 'one account cannot use up a draft';
+  r := public.admin_mail_start('a', 'b', null, d);
+  assert r ? 'id', 'draft taken';
+  assert public.admin_mail_start('a', 'b', null, d) ->> 'error' = 'draft', 'not twice';
+  perform public.admin_mail_done((r ->> 'id')::bigint, false);
+  assert (select status from public.admin_drafts where id = d) = 'waiting', 'not sent, so waiting again';
+  perform public.admin_draft_discard(d);
+  assert pg_temp.error_of(format('select public.admin_draft_discard(%s)', d)) = 'margin:draft', 'discard once';
+  assert public.admin_mail_start('a', 'b', null, d) ->> 'error' = 'draft', 'discarded cannot be sent';
   insert into public.admin_mail_log (sender, subject, to_everyone, recipients, sent) values ('a', 'b', true, 89, true);
   assert public.admin_mail_start('a', 'b', amy) ->> 'error' = 'limit', 'daily limit';
 
@@ -153,7 +167,7 @@ begin
   assert pg_temp.error_of('select public.admin_overview()') = 'margin:forbidden', 'removed admin is out';
 
   -- Nothing is reachable around the functions
-  assert not exists (select 1 from unnest(array['admins', 'admin_mail_log', 'admin_audit', 'entitlements']) t,
+  assert not exists (select 1 from unnest(array['admins', 'admin_mail_log', 'admin_audit', 'admin_drafts', 'entitlements']) t,
     unnest(array['anon', 'authenticated']) who where has_table_privilege(who, 'public.' || t, 'select,insert,update,delete')), 'tables closed';
   assert not exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
     where s.nspname = 'public' and (p.proname like 'admin\_%' or p.proname = 'my_plans') and has_function_privilege('anon', p.oid, 'execute')), 'nothing for signed-out users';
