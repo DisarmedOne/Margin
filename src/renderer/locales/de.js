@@ -668,4 +668,6 @@ export default {
   '{n} day left|{n} days left': { one: 'Noch {n} Tag', other: 'Noch {n} Tage' },
   'Forward': 'Vor',
   'Show or hide the sidebar': 'Seitenleiste ein- oder ausblenden',
+  'You have been signed out. Sign in again.': 'Du wurdest abgemeldet. Melde dich erneut an.',
+  'Unlimited papers': 'Unbegrenzt viele Texte',
 };

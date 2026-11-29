@@ -1,4 +1,5 @@
 import { proName } from './plan.js';
+import { makeAccountSync } from './account-sync.js';
 import { makeTopbar } from './topbar.js';
 import { h, iconEl, api, toast, setSound, plain, sound } from './ui.js';
 import { t, tn, setLang } from './i18n.js';
@@ -102,6 +103,29 @@ const updateTopbar = makeTopbar({
   alive: (route) => route.name !== 'paper' || S.papers.some((p) => p.id === route.id),
 });
 
+// The signed-in account, kept in step with the website and the other apps.
+// S.planName is for the sidebar: undefined while unknown (it then says nothing), null on the free plan.
+const accountSync = makeAccountSync({
+  who: () => S.account?.email ?? '',
+  fetch: () => api(window.margin.sync()),
+  onChange(state) {
+    if (state.status === 'ok') {
+      S.account = { email: state.who, name: state.data.name };
+      S.planName = proName(state.data.plans) ?? (state.data.unlimited ? t('Unlimited papers') : null);
+    } else S.planName = state.status === 'none' ? null : undefined;
+    if (S.profile) renderSidebar();
+  },
+  // Signed out elsewhere, suspended or deleted. A lesson in progress is left alone until it ends.
+  onEnded() {
+    S.account = null;
+    S.guest = false;
+    toast(t('You have been signed out. Sign in again.'));
+    if (!FOCUS.has(S.route.name)) ctx.go({ name: 'signin' });
+  },
+});
+ctx.account = accountSync;
+accountSync.watch();
+
 function render() {
   // Checked here, in one place: nothing opens until someone has signed in or chosen "Not now".
   if (!S.account && !S.guest) S.route = { name: 'signin' };
@@ -113,7 +137,7 @@ function render() {
     view.scrollTop = 0;
     document.getElementById('shell').classList.toggle('focus', FOCUS.has(S.route.name));
     renderSidebar();
-    checkPlan();
+    accountSync.run();
     updateTopbar(S.route);
     cleanup = views[S.route.name](view, S, ctx) || null;
   };
@@ -121,34 +145,6 @@ function render() {
   const animate = document.startViewTransition && !document.documentElement.classList.contains('reduce-motion');
   if (animate) document.startViewTransition(swap);
   else swap();
-}
-
-// Asked again only when the signed-in account changes.
-let planFor = null;
-function checkPlan() {
-  const who = S.account?.email ?? '';
-  if (who === planFor) return;
-  planFor = who;
-  // For the sidebar: undefined while unknown (it then says nothing), null on the free plan.
-  S.planName = who ? undefined : null;
-  if (who) {
-    api(window.margin.plan())
-      .then((plans) => {
-        if (planFor !== who) return;
-        S.planName = proName(plans);
-        renderSidebar();
-      })
-      .catch(() => {});
-  }
-  const had = S.unlimited;
-  S.unlimited = false;
-  if (had) renderSidebar();
-  if (!who) return;
-  window.margin.paperUsage().then((r) => {
-    if (planFor !== who || !r.ok || !r.data.unlimited) return;
-    S.unlimited = true;
-    renderSidebar();
-  });
 }
 
 function renderSidebar() {
@@ -198,10 +194,10 @@ function renderSidebar() {
             h('span', {}, timer.state.left !== null ? t('Paused') : timer.state.phase === 'break' ? t('Break') : t('Focusing')),
             h('b', { 'data-focus-time': '' }, timer.left()),
           ),
-      // Pro by name. Otherwise the free plan, except for accounts without a limit.
+      // What the account holds, by name, or the free plan.
       S.planName
         ? h('div.plan', {}, h('span.label', {}, S.planName))
-        : S.unlimited || S.planName === undefined
+        : S.planName === undefined
           ? null
           : h(
               'div.plan',

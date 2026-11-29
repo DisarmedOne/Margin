@@ -37,7 +37,8 @@ export default function groups(root, S, ctx) {
   const goalText = (g) => (g.weekXp >= g.weeklyGoal ? t('Weekly goal reached: {done} XP', { done: g.weekXp }) : t('{done} of {goal} XP this week', { done: g.weekXp, goal: g.weeklyGoal }));
   const field = (label, input) => h('div.field', {}, h('label.label', { for: input.id }, label), input);
   const text = (id, value, max, placeholder) => h('input.input', { type: 'text', id, value: value ?? '', maxlength: String(max), placeholder, autocomplete: 'off' });
-  const nameField = (id, value) => text(id, value, 24, t('What your group sees'));
+  // A new name starts as the one set on the website.
+  const nameField = (id, value = S.account?.name?.slice(0, 24) ?? '') => text(id, value, 24, t('What your group sees'));
 
   // Runs a change with its button locked; the fresh list comes back from the same call.
   async function change(button, error, work, after) {

@@ -7,7 +7,7 @@ const ai = require('./ai');
 const srs = require('./srs');
 const updater = require('./updater');
 const account = require('./account');
-const plan = require('./plan');
+const accountCheck = require('./sync');
 const sources = require('./sources');
 const studyGroups = require('./groups');
 const { cardsCsv } = require('./cards-csv');
@@ -557,7 +557,7 @@ async function finishExam(id, answers) {
 
 // ---------- Steelfable account ----------
 // Only the email is shown to the page; the session stays here, encrypted like the API keys.
-const publicAccount = () => (S().account ? { email: S().account.email } : null);
+const publicAccount = () => (S().account ? { email: S().account.email, name: S().account.name ?? '' } : null);
 
 async function saveAccount(r) {
   S().account = { email: r.email, session: safeStorage.encryptString(JSON.stringify(r.session)).toString('base64') };
@@ -600,7 +600,7 @@ async function accessToken() {
       return fresh.access_token;
     } catch (e) {
       if (e.code === 'OFFLINE' || e.code === 'SERVER' || e.code === 'RATE') throw e;
-      throw new ai.MarginError('SIGNIN', 'Your sign-in has expired. Sign out, then sign in again.');
+      throw Object.assign(new ai.MarginError('SIGNIN', 'Your sign-in has expired. Sign out, then sign in again.'), { ended: !!e.ended });
     } finally {
       renewing = null;
     }
@@ -608,7 +608,20 @@ async function accessToken() {
   return renewing;
 }
 
-const accountPlan = async () => plan.describe(await account.myPlans(await accessToken()));
+const syncAccount = () =>
+  accountCheck.check({
+    current: () => S().account ?? null,
+    token: accessToken,
+    user: account.me,
+    plans: account.myPlans,
+    unlimited: async () => !!(await limitApi.usage()).unlimited,
+    save: () => store.save(),
+    forget: async () => {
+      delete S().account;
+      S().guest = false;
+      await store.save();
+    },
+  });
 
 const groupsApi = studyGroups.client(accessToken, () => S().profile);
 const limitApi = paperLimit.client(accessToken);
@@ -727,7 +740,7 @@ function registerIpc() {
   handle('account:google', accountGoogle);
   handle('account:google-cancel', () => account.cancelGoogle());
   handle('account:signout', accountSignOut);
-  handle('account:plan', accountPlan);
+  handle('account:sync', syncAccount);
   handle('window:fullscreen', () => {
     toggleFullScreen();
   });

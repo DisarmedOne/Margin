@@ -668,4 +668,6 @@ export default {
   '{n} day left|{n} days left': { other: '{n}일 남음' },
   'Forward': '앞으로',
   'Show or hide the sidebar': '사이드바 표시 또는 숨기기',
+  'You have been signed out. Sign in again.': '로그아웃되었습니다. 다시 로그인하세요.',
+  'Unlimited papers': '문서 무제한',
 };

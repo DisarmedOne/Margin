@@ -669,4 +669,6 @@ export default {
   '{n} day left|{n} days left': { zero: 'متبقٍّ {n} يوم', one: 'متبقٍّ يوم واحد', two: 'متبقٍّ يومان', few: 'متبقٍّ {n} أيام', many: 'متبقٍّ {n} يومًا', other: 'متبقٍّ {n} يوم' },
   'Forward': 'إلى الأمام',
   'Show or hide the sidebar': 'إظهار الشريط الجانبي أو إخفاؤه',
+  'You have been signed out. Sign in again.': 'تم تسجيل خروجك. سجّل الدخول من جديد.',
+  'Unlimited papers': 'مستندات بلا حدود',
 };

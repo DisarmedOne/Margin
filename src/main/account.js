@@ -19,20 +19,26 @@ function toError(path, status, body) {
   return new MarginError('SIGNIN', 'Sign-in failed: {detail}', { detail: body?.msg ?? body?.message ?? `HTTP ${status}` });
 }
 
-async function post(path, body, token) {
+// Answers that mean the server no longer accepts this sign-in, as opposed to a passing problem.
+const ENDED = ['session_not_found', 'session_expired', 'user_not_found', 'user_banned', 'refresh_token_not_found', 'refresh_token_already_used'];
+
+async function post(path, body, token, method = 'POST') {
   let res;
   try {
     res = await fetch(path.startsWith('https://') ? path : `${AUTH}/${path}`, {
-      method: 'POST',
+      method,
       headers: { apikey: KEY, 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) },
-      body: JSON.stringify(body ?? {}),
+      ...(method === 'POST' && { body: JSON.stringify(body ?? {}) }),
       signal: AbortSignal.timeout(30e3),
     });
   } catch {
     throw new MarginError('OFFLINE', 'Cannot reach {name}. Check your internet connection.', { name: 'Steelfable' });
   }
   if (res.ok) return res.status === 204 ? null : res.json();
-  throw toError(path, res.status, await res.json().catch(() => null));
+  const answer = await res.json().catch(() => null);
+  const error = toError(path, res.status, answer);
+  if (ENDED.includes(answer?.error_code)) error.ended = true;
+  throw error;
 }
 
 function cleanEmail(email) {
@@ -153,7 +159,9 @@ async function signOut(session) {
   }
 }
 
+// The account as the server has it now. Fails once this sign-in has been ended, even before its token runs out.
+const me = (token) => post('user', null, token, 'GET');
 // The Pro plans running on this account.
 const myPlans = (token) => post(`${PROJECT}/rest/v1/rpc/my_plans`, {}, token);
 
-module.exports = { PROJECT, KEY, myPlans, refresh, sendCode, verifyCode, signInWithGoogle, cancelGoogle, signOut, deleteAccount };
+module.exports = { PROJECT, KEY, me, myPlans, refresh, sendCode, verifyCode, signInWithGoogle, cancelGoogle, signOut, deleteAccount };

@@ -668,4 +668,6 @@ export default {
   '{n} day left|{n} days left': { one: 'Queda {n} día', other: 'Quedan {n} días' },
   'Forward': 'Adelante',
   'Show or hide the sidebar': 'Mostrar u ocultar la barra lateral',
+  'You have been signed out. Sign in again.': 'Se ha cerrado tu sesión. Vuelve a iniciar sesión.',
+  'Unlimited papers': 'Documentos ilimitados',
 };

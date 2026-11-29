@@ -141,6 +141,14 @@ export default function settings(root, S, ctx) {
     );
   }
 
+  // Who is signed in, with the name set on the website. Kept current while Settings is open.
+  const who = h('p.small', { style: 'color: var(--ink)' });
+  const stopWho = ctx.account.subscribe(() => {
+    if (!S.account) return;
+    const signedIn = t('Signed in as {email}.', { email: S.account.email });
+    who.textContent = S.account.name ? `${S.account.name}. ${signedIn}` : signedIn;
+  });
+
   function accountBlock() {
     if (!S.account) {
       return h(
@@ -154,7 +162,7 @@ export default function settings(root, S, ctx) {
     return h(
       'div.stack',
       { style: '--gap: var(--s3)' },
-      h('p.small', { style: 'color: var(--ink)' }, t('Signed in as {email}.', { email: S.account.email })),
+      who,
       h(
         'div.row',
         {},
@@ -209,7 +217,7 @@ export default function settings(root, S, ctx) {
   let plan = null;
   const planBlock = () =>
     (plan ??= planCard({
-      load: S.account ? () => api(window.margin.plan()) : null,
+      sync: S.account ? ctx.account : null,
       gives: t('No limit on new papers.'),
       free: t('Paid plans are not available yet.'),
       upgrade: () => window.margin.openPricing(),
@@ -414,6 +422,10 @@ export default function settings(root, S, ctx) {
   }
 
   draw();
+  return () => {
+    stopWho();
+    plan?.stop();
+  };
 }
 
 // Each language named in itself, so people can find their own.

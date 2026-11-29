@@ -669,4 +669,6 @@ export default {
   '{n} day left|{n} days left': { one: 'Został {n} dzień', few: 'Zostały {n} dni', many: 'Zostało {n} dni', other: 'Zostało {n} dnia' },
   'Forward': 'Dalej',
   'Show or hide the sidebar': 'Pokaż lub ukryj pasek boczny',
+  'You have been signed out. Sign in again.': 'Wylogowano Cię. Zaloguj się ponownie.',
+  'Unlimited papers': 'Dokumenty bez limitu',
 };

@@ -668,4 +668,6 @@ export default {
   '{n} day left|{n} days left': { one: '{n} gün kaldı', other: '{n} gün kaldı' },
   'Forward': 'İleri',
   'Show or hide the sidebar': 'Kenar çubuğunu göster veya gizle',
+  'You have been signed out. Sign in again.': 'Oturumunuz kapatıldı. Yeniden giriş yapın.',
+  'Unlimited papers': 'Sınırsız belge',
 };

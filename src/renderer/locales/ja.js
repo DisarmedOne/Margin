@@ -668,4 +668,6 @@ export default {
   '{n} day left|{n} days left': { other: '残り{n}日' },
   'Forward': '進む',
   'Show or hide the sidebar': 'サイドバーの表示を切り替え',
+  'You have been signed out. Sign in again.': 'ログアウトされました。もう一度ログインしてください。',
+  'Unlimited papers': '文書数無制限',
 };

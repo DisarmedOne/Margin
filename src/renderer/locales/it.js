@@ -668,4 +668,6 @@ export default {
   '{n} day left|{n} days left': { one: '{n} giorno rimasto', other: '{n} giorni rimasti' },
   'Forward': 'Avanti',
   'Show or hide the sidebar': 'Mostra o nascondi la barra laterale',
+  'You have been signed out. Sign in again.': 'Sei stato disconnesso. Accedi di nuovo.',
+  'Unlimited papers': 'Documenti illimitati',
 };

@@ -11,7 +11,7 @@ const dateOf = (p) => (p.expiresAt ? longDate(p.expiresAt) : '');
 // One "Ends" line when every plan ends the same day, otherwise one line for each app.
 function dates(plans) {
   const together = plans.every((p) => dateOf(p) === dateOf(plans[0]));
-  const lines = together ? [[t('Ends'), plans[0]]] : plans.map((p) => [`${NAMES[p.product]} Pro`, p]);
+  const lines = together ? [[t('Ends'), plans[0]]] : plans.map((p) => [p.unlimited ? NAMES[p.product] : `${NAMES[p.product]} Pro`, p]);
   return h(
     'dl.plan-dates',
     {},
@@ -37,8 +37,9 @@ export function proName(plans) {
   return plans.length === Object.keys(NAMES).length ? 'Max' : `${NAMES[APP]} Pro`;
 }
 
-// load is null when nobody is signed in. A plan that cannot be read is never shown as free.
-export function planCard({ title, load, gives, free, upgrade }) {
+// sync is null when nobody is signed in. A plan that cannot be read is never shown as free.
+// Call stop() on the card when its screen closes.
+export function planCard({ title, sync, gives, free, upgrade }) {
   const box = h('div.pro-card');
   const show = (kind, ...parts) => {
     box.className = kind;
@@ -53,28 +54,37 @@ export function planCard({ title, load, gives, free, upgrade }) {
       h('button.btn.sm', { type: 'button', onclick: upgrade }, t('Upgrade')),
     );
 
-  async function fill() {
-    show('pro-card', h('p.small', { role: 'status' }, t('Checking your plan…')));
-    try {
-      const plans = await load();
-      const name = proName(plans);
-      if (!name) return showFree(plans);
-      show(
-        'pro-card pro',
-        h('p.plan-name', {}, name),
-        h('p.small', {}, name === 'Max' ? t('Pro in Margin, Indent and Fluent.') : gives),
-        dates(plans),
-      );
-    } catch (e) {
-      show(
+  let shown = '';
+  function draw(state) {
+    // Only redrawn when something differs, so a quiet check never makes the card flicker.
+    const key = JSON.stringify([state.status, state.data, state.error?.message]);
+    if (state.status === 'none' || key === shown) return;
+    shown = key;
+    if (state.status === 'loading') return show('pro-card', h('p.small', { role: 'status' }, t('Checking your plan…')));
+    if (state.status === 'error') {
+      return show(
         'pro-card',
-        h('p.error-text', { role: 'alert' }, `${t('Could not check your plan.')} ${e.message}`),
-        h('button.btn.sm.secondary', { type: 'button', onclick: fill }, t('Try again')),
+        h('p.error-text', { role: 'alert' }, `${t('Could not check your plan.')} ${state.error.message}`),
+        h('button.btn.sm.secondary', { type: 'button', onclick: () => sync.run({ force: true }) }, t('Try again')),
       );
     }
+    const { plans, unlimited } = state.data;
+    const pro = proName(plans);
+    // Margin can lift the paper limit for an account without a plan, as the website shows too.
+    const noLimit = APP === 'margin' && unlimited && !pro;
+    if (!pro && !noLimit) return showFree(plans);
+    show(
+      'pro-card pro',
+      h('p.plan-name', {}, pro ?? t('Unlimited papers')),
+      h('p.small', {}, pro === 'Max' ? t('Pro in Margin, Indent and Fluent.') : gives),
+      dates(noLimit ? [{ product: 'margin', expiresAt: null, unlimited: true }, ...plans] : plans),
+    );
   }
 
-  if (load) fill();
-  else showFree([]);
+  box.stop = () => {};
+  if (sync) {
+    box.stop = sync.subscribe(draw);
+    sync.run({ force: true });
+  } else showFree([]);
   return box;
 }

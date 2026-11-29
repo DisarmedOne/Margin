@@ -17,7 +17,7 @@ contextBridge.exposeInMainWorld('margin', {
     ipcRenderer.once('google-return', () => cb());
   },
   signOut: () => call('account:signout'),
-  plan: () => call('account:plan'),
+  sync: () => call('account:sync'),
   toggleFullScreen: () => call('window:fullscreen'),
   onFullScreen: (cb) => {
     ipcRenderer.on('fullscreen', (_e, on) => cb(on));

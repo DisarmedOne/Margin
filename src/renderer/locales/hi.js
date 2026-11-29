@@ -668,4 +668,6 @@ export default {
   '{n} day left|{n} days left': { one: '{n} दिन बाकी', other: '{n} दिन बाकी' },
   'Forward': 'आगे',
   'Show or hide the sidebar': 'साइडबार दिखाएँ या छिपाएँ',
+  'You have been signed out. Sign in again.': 'आपको साइन आउट कर दिया गया है। फिर से साइन इन करें।',
+  'Unlimited papers': 'असीमित दस्तावेज़',
 };

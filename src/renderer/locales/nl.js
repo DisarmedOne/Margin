@@ -668,4 +668,6 @@ export default {
   '{n} day left|{n} days left': { one: 'Nog {n} dag', other: 'Nog {n} dagen' },
   'Forward': 'Vooruit',
   'Show or hide the sidebar': 'Zijbalk tonen of verbergen',
+  'You have been signed out. Sign in again.': 'Je bent uitgelogd. Log opnieuw in.',
+  'Unlimited papers': 'Onbeperkt papers',
 };

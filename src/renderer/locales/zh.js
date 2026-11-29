@@ -668,4 +668,6 @@ export default {
   '{n} day left|{n} days left': { other: '还剩 {n} 天' },
   'Forward': '前进',
   'Show or hide the sidebar': '显示或隐藏侧边栏',
+  'You have been signed out. Sign in again.': '你已退出登录。请重新登录。',
+  'Unlimited papers': '文档数量不限',
 };
