@@ -670,4 +670,9 @@ export default {
   'Show or hide the sidebar': 'Zijbalk tonen of verbergen',
   'You have been signed out. Sign in again.': 'Je bent uitgelogd. Log opnieuw in.',
   'Unlimited papers': 'Onbeperkt papers',
+  'What is your first name?': 'Wat is je voornaam?',
+  'We use it to greet you in the apps and in emails from Steelfable.': 'We gebruiken hem om je te begroeten in de apps en in e-mails van Steelfable.',
+  'First name': 'Voornaam',
+  'Type your first name, or choose Skip.': 'Typ je voornaam of kies Overslaan.',
+  'Type your first name using letters only.': 'Typ je voornaam, alleen met letters.',
 };

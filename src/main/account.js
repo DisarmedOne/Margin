@@ -28,7 +28,7 @@ async function post(path, body, token, method = 'POST') {
     res = await fetch(path.startsWith('https://') ? path : `${AUTH}/${path}`, {
       method,
       headers: { apikey: KEY, 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) },
-      ...(method === 'POST' && { body: JSON.stringify(body ?? {}) }),
+      ...(method !== 'GET' && { body: JSON.stringify(body ?? {}) }),
       signal: AbortSignal.timeout(30e3),
     });
   } catch {
@@ -161,7 +161,9 @@ async function signOut(session) {
 
 // The account as the server has it now. Fails once this sign-in has been ended, even before its token runs out.
 const me = (token) => post('user', null, token, 'GET');
+// The first name, shared with the website. Without one, only remembers that the question was answered.
+const saveName = (token, name) => post('user', { data: { ...(name && { display_name: name }), name_asked: true } }, token, 'PUT');
 // The Pro plans running on this account.
 const myPlans = (token) => post(`${PROJECT}/rest/v1/rpc/my_plans`, {}, token);
 
-module.exports = { PROJECT, KEY, me, myPlans, refresh, sendCode, verifyCode, signInWithGoogle, cancelGoogle, signOut, deleteAccount };
+module.exports = { PROJECT, KEY, me, saveName, myPlans, refresh, sendCode, verifyCode, signInWithGoogle, cancelGoogle, signOut, deleteAccount };

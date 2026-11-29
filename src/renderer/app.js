@@ -1,5 +1,6 @@
 import { proName } from './plan.js';
 import { makeAccountSync } from './account-sync.js';
+import { askName } from './name-step.js';
 import { makeTopbar } from './topbar.js';
 import { h, iconEl, api, toast, setSound, plain, sound } from './ui.js';
 import { t, tn, setLang } from './i18n.js';
@@ -105,6 +106,18 @@ const updateTopbar = makeTopbar({
 
 // The signed-in account, kept in step with the website and the other apps.
 // S.planName is for the sidebar: undefined while unknown (it then says nothing), null on the free plan.
+// The first-name question, put once per run, and never over a lesson.
+const nameAsked = new Set();
+let nameDialog = null;
+function maybeAskName(state) {
+  if (state.status === 'none') nameDialog?.close();
+  if (state.status !== 'ok' || !state.data.needsName || nameAsked.has(state.who) || ['level'].includes(S.route.name)) return;
+  nameAsked.add(state.who);
+  nameDialog = askName(async (value) => {
+    await api(window.margin.saveName(value));
+    accountSync.run({ force: true });
+  });
+}
 const accountSync = makeAccountSync({
   who: () => S.account?.email ?? '',
   fetch: () => api(window.margin.sync()),
@@ -114,6 +127,7 @@ const accountSync = makeAccountSync({
       S.planName = proName(state.data.plans) ?? (state.data.unlimited ? t('Unlimited papers') : null);
     } else S.planName = state.status === 'none' ? null : undefined;
     if (S.profile) renderSidebar();
+    maybeAskName(state);
   },
   // Signed out elsewhere, suspended or deleted. A lesson in progress is left alone until it ends.
   onEnded() {

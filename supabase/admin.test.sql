@@ -130,8 +130,10 @@ begin
   assert not exists (select 1 from auth.users where id = bob), 'deleted';
 
   -- Email
+  update auth.users set raw_user_meta_data = '{"display_name": "Amy"}' where id = amy;
   r := public.admin_mail_start('support@steelfable.com', 'Hello', amy);
   assert r -> 'emails' = jsonb_build_array(amy || '@test.invalid'), 'one account, its own address';
+  assert r -> 'names' = jsonb_build_object(amy || '@test.invalid', 'Amy'), 'their first name';
   perform public.admin_mail_done((r ->> 'id')::bigint, true);
   assert public.admin_overview() -> 'mail' -> 0 ->> 'sent' = 'true', 'logged';
   assert public.admin_mail_start('a', 'b', gen_random_uuid()) ->> 'error' = 'nobody', 'unknown account';

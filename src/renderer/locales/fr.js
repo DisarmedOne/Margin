@@ -670,4 +670,9 @@ export default {
   'Show or hide the sidebar': 'Afficher ou masquer la barre latérale',
   'You have been signed out. Sign in again.': 'Vous avez été déconnecté. Reconnectez-vous.',
   'Unlimited papers': 'Documents illimités',
+  'What is your first name?': 'Quel est votre prénom ?',
+  'We use it to greet you in the apps and in emails from Steelfable.': 'Il sert à vous saluer dans les applications et dans les e-mails de Steelfable.',
+  'First name': 'Prénom',
+  'Type your first name, or choose Skip.': 'Saisissez votre prénom ou choisissez Ignorer.',
+  'Type your first name using letters only.': 'Saisissez votre prénom avec des lettres uniquement.',
 };

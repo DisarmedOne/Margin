@@ -394,7 +394,10 @@ begin
   values (v_me, left(p_sender, 100), left(p_subject, 200), p_user is null, cardinality(v_emails))
   returning id into v_id;
   perform public.admin_note(v_me, 'mail.send', p_user, case when p_user is null then 'everyone: ' else '' end || p_subject);
-  return jsonb_build_object('id', v_id, 'emails', to_jsonb(v_emails));
+  -- names: address to first name, for {name} in the message. Only those who gave one are listed.
+  return jsonb_build_object('id', v_id, 'emails', to_jsonb(v_emails), 'names', coalesce(
+    (select jsonb_object_agg(email, raw_user_meta_data ->> 'display_name') from auth.users
+      where email = any (v_emails) and coalesce(raw_user_meta_data ->> 'display_name', '') <> ''), '{}'::jsonb));
 end $$;
 
 create or replace function public.admin_mail_done(p_id bigint, p_sent boolean) returns void

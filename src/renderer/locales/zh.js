@@ -670,4 +670,9 @@ export default {
   'Show or hide the sidebar': '显示或隐藏侧边栏',
   'You have been signed out. Sign in again.': '你已退出登录。请重新登录。',
   'Unlimited papers': '文档数量不限',
+  'What is your first name?': '你的名字是什么？',
+  'We use it to greet you in the apps and in emails from Steelfable.': '我们会在应用和 Steelfable 的邮件中用它称呼你。',
+  'First name': '名字',
+  'Type your first name, or choose Skip.': '请输入名字，或选择跳过。',
+  'Type your first name using letters only.': '名字只能使用文字。',
 };

@@ -670,4 +670,9 @@ export default {
   'Show or hide the sidebar': 'साइडबार दिखाएँ या छिपाएँ',
   'You have been signed out. Sign in again.': 'आपको साइन आउट कर दिया गया है। फिर से साइन इन करें।',
   'Unlimited papers': 'असीमित दस्तावेज़',
+  'What is your first name?': 'आपका पहला नाम क्या है?',
+  'We use it to greet you in the apps and in emails from Steelfable.': 'हम इससे ऐप्स और Steelfable के ईमेल में आपका अभिवादन करते हैं।',
+  'First name': 'पहला नाम',
+  'Type your first name, or choose Skip.': 'अपना पहला नाम लिखें या छोड़ें चुनें।',
+  'Type your first name using letters only.': 'अपना पहला नाम केवल अक्षरों में लिखें।',
 };

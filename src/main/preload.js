@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('margin', {
   },
   signOut: () => call('account:signout'),
   sync: () => call('account:sync'),
+  saveName: (name) => call('account:name', name),
   toggleFullScreen: () => call('window:fullscreen'),
   onFullScreen: (cb) => {
     ipcRenderer.on('fullscreen', (_e, on) => cb(on));

@@ -7,6 +7,12 @@ const nameOf = (user) => {
   return typeof name === 'string' ? name.trim().slice(0, 40) : '';
 };
 
+// A typed first name, tidied. Empty when it isn't one: only letters, spaces, hyphens and apostrophes.
+const cleanName = (value) => {
+  const name = String(value ?? '').trim().replace(/\s+/g, ' ');
+  return /^[\p{L}\p{M}' \u2019-]{1,40}$/u.test(name) ? name : '';
+};
+
 // current: the saved account, or null. forget: removes it from this computer.
 // Anything but a clear "this sign-in has ended" is thrown, and nobody is signed out for it.
 async function check({ current, token, user, plans, unlimited = async () => false, save, forget }) {
@@ -24,7 +30,9 @@ async function check({ current, token, user, plans, unlimited = async () => fals
       Object.assign(saved, { name, email });
       await save();
     }
-    return { state: 'ok', email, name, plans: describe(rows), unlimited: free };
+    // Nobody has answered the first-name question for this account yet.
+    const needsName = !name && !found?.user_metadata?.name_asked;
+    return { state: 'ok', email, name, needsName, plans: describe(rows), unlimited: free };
   } catch (e) {
     if (current() !== saved) return { state: 'changed' };
     if (!e.ended) throw e;
@@ -33,4 +41,4 @@ async function check({ current, token, user, plans, unlimited = async () => fals
   }
 }
 
-module.exports = { check };
+module.exports = { check, cleanName };

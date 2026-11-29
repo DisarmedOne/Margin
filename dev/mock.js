@@ -105,7 +105,12 @@
       const end = new Date(Date.now() + 30 * 864e5).toISOString();
       const pro = (product, expiresAt = end) => ({ product, expiresAt, daysLeft: expiresAt ? 30 : null });
       const plans = { max: [pro('margin'), pro('indent'), pro('fluent')], margin: [pro('margin', null)], other: [pro('fluent')] }[wanted] ?? [];
-      return ok({ state: 'ok', email: 'reader@example.com', name: 'Sam', plans, unlimited: wanted === 'unlimited' });
+      const noName = new URLSearchParams(location.search).get('noname') === '1';
+      return ok({ state: 'ok', email: 'reader@example.com', name: noName ? '' : 'Sam', needsName: noName, plans, unlimited: wanted === 'unlimited' });
+    },
+    saveName: async () => {
+      await wait(300);
+      return ok(true);
     },
     toggleFullScreen: async () => ok(document.body.classList.toggle('fullscreen')),
     onFullScreen: () => {},

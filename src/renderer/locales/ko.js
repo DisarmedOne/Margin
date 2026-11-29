@@ -670,4 +670,9 @@ export default {
   'Show or hide the sidebar': '사이드바 표시 또는 숨기기',
   'You have been signed out. Sign in again.': '로그아웃되었습니다. 다시 로그인하세요.',
   'Unlimited papers': '문서 무제한',
+  'What is your first name?': '이름이 무엇인가요?',
+  'We use it to greet you in the apps and in emails from Steelfable.': '앱과 Steelfable 이메일에서 인사할 때 사용합니다.',
+  'First name': '이름',
+  'Type your first name, or choose Skip.': '이름을 입력하거나 건너뛰기를 선택하세요.',
+  'Type your first name using letters only.': '이름은 글자로만 입력하세요.',
 };

@@ -670,4 +670,9 @@ export default {
   'Show or hide the sidebar': 'Kenar çubuğunu göster veya gizle',
   'You have been signed out. Sign in again.': 'Oturumunuz kapatıldı. Yeniden giriş yapın.',
   'Unlimited papers': 'Sınırsız belge',
+  'What is your first name?': 'Adınız nedir?',
+  'We use it to greet you in the apps and in emails from Steelfable.': 'Uygulamalarda ve Steelfable e-postalarında sizi selamlamak için kullanırız.',
+  'First name': 'Ad',
+  'Type your first name, or choose Skip.': 'Adınızı yazın veya Atla’yı seçin.',
+  'Type your first name using letters only.': 'Adınızı yalnızca harflerle yazın.',
 };

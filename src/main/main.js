@@ -741,6 +741,13 @@ function registerIpc() {
   handle('account:google-cancel', () => account.cancelGoogle());
   handle('account:signout', accountSignOut);
   handle('account:sync', syncAccount);
+  // null means skipped.
+  handle('account:name', async (value) => {
+    const first = value === null ? null : accountCheck.cleanName(value);
+    if (first === '') throw new ai.MarginError('NAME', 'Type your first name using letters only.');
+    await account.saveName(await accessToken(), first);
+    return true;
+  });
   handle('window:fullscreen', () => {
     toggleFullScreen();
   });

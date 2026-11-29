@@ -671,4 +671,9 @@ export default {
   'Show or hide the sidebar': 'Показать или скрыть боковую панель',
   'You have been signed out. Sign in again.': 'Вы вышли из аккаунта. Войдите снова.',
   'Unlimited papers': 'Тексты без ограничений',
+  'What is your first name?': 'Как вас зовут?',
+  'We use it to greet you in the apps and in emails from Steelfable.': 'Мы используем имя, чтобы приветствовать вас в приложениях и письмах Steelfable.',
+  'First name': 'Имя',
+  'Type your first name, or choose Skip.': 'Введите имя или нажмите «Пропустить».',
+  'Type your first name using letters only.': 'Введите имя только буквами.',
 };

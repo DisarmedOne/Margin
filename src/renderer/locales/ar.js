@@ -671,4 +671,9 @@ export default {
   'Show or hide the sidebar': 'إظهار الشريط الجانبي أو إخفاؤه',
   'You have been signed out. Sign in again.': 'تم تسجيل خروجك. سجّل الدخول من جديد.',
   'Unlimited papers': 'مستندات بلا حدود',
+  'What is your first name?': 'ما اسمك الأول؟',
+  'We use it to greet you in the apps and in emails from Steelfable.': 'نستخدمه لتحيتك في التطبيقات وفي رسائل Steelfable.',
+  'First name': 'الاسم الأول',
+  'Type your first name, or choose Skip.': 'اكتب اسمك الأول أو اختر تخطي.',
+  'Type your first name using letters only.': 'اكتب اسمك الأول بالحروف فقط.',
 };

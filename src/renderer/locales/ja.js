@@ -670,4 +670,9 @@ export default {
   'Show or hide the sidebar': 'サイドバーの表示を切り替え',
   'You have been signed out. Sign in again.': 'ログアウトされました。もう一度ログインしてください。',
   'Unlimited papers': '文書数無制限',
+  'What is your first name?': 'お名前（名）を教えてください',
+  'We use it to greet you in the apps and in emails from Steelfable.': 'アプリと Steelfable からのメールでの呼びかけに使います。',
+  'First name': '名',
+  'Type your first name, or choose Skip.': '名前を入力するか、スキップを選んでください。',
+  'Type your first name using letters only.': '名前は文字だけで入力してください。',
 };

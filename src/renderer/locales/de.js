@@ -670,4 +670,9 @@ export default {
   'Show or hide the sidebar': 'Seitenleiste ein- oder ausblenden',
   'You have been signed out. Sign in again.': 'Du wurdest abgemeldet. Melde dich erneut an.',
   'Unlimited papers': 'Unbegrenzt viele Texte',
+  'What is your first name?': 'Wie lautet dein Vorname?',
+  'We use it to greet you in the apps and in emails from Steelfable.': 'Damit begrüßen wir dich in den Apps und in E-Mails von Steelfable.',
+  'First name': 'Vorname',
+  'Type your first name, or choose Skip.': 'Gib deinen Vornamen ein oder wähle Überspringen.',
+  'Type your first name using letters only.': 'Gib deinen Vornamen nur mit Buchstaben ein.',
 };
