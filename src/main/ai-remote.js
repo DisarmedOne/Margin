@@ -9,12 +9,18 @@ const MAX_BODY = 12 * 1024 * 1024; // the server's limit; checked here so nothin
 let options = () => ({});
 const setOptions = (fn) => (options = fn);
 
+// `auth()` gives the signed-in account's access token. The server writes lessons only for accounts.
+let auth = async () => null;
+const setAuth = (fn) => (auth = fn);
+
 async function post(path, job) {
   const body = JSON.stringify({ ...job, ...options() });
   if (Buffer.byteLength(body) > MAX_BODY) throw new MarginError('TOO_BIG', 'This document is too long for one pass. Try a shorter file or split it.');
+  const token = await auth();
+  if (!token) throw new MarginError('SIGNIN', 'Sign in to Margin to write lessons. Your papers stay on this computer.');
   let res;
   try {
-    res = await fetch(URL_BASE + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(6 * 60e3) });
+    res = await fetch(URL_BASE + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body, signal: AbortSignal.timeout(6 * 60e3) });
   } catch {
     throw new MarginError('OFFLINE', 'Cannot reach {name}. Check your internet connection.', { name: 'Margin' });
   }
@@ -29,4 +35,4 @@ const outline = (doc) => post('/v1/outline', { doc });
 const level = (doc, outlineData, index) => post('/v1/level', { doc, outline: { chapters: outlineData.chapters }, index });
 const grade = (job) => post('/v1/grade', job);
 
-module.exports = { outline, level, grade, setOptions };
+module.exports = { outline, level, grade, setOptions, setAuth };

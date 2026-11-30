@@ -833,6 +833,8 @@ app.whenReady().then(async () => {
   await countLibrary();
   const st = S().settings;
   remote.setOptions(() => ({ language: S().settings.language, length: S().settings.levelLength }));
+  // Lessons need a signed-in account. Without one, the server would refuse anyway, so say so here.
+  remote.setAuth(() => (S().account ? accessToken() : null));
   // Up to 1.3.0 motion followed Windows, which turns every animation off on PCs with animation effects disabled.
   if (st.motion === 'system' && !st.motionChosen) st.motion = 'full';
   registerIpc();

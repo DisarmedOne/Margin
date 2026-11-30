@@ -201,7 +201,7 @@ export default function signin(root, S, ctx) {
         { style: 'padding-top: var(--s5); padding-bottom: var(--s4); gap: var(--s3)' }, // keeps "Not now" and the privacy link in view at the smallest window size
         h('div.spread', { style: 'align-items: center; margin-bottom: var(--s5)' }, h('div.wordmark', { style: 'padding:0' }, h('b', {}, 'Margin'), h('i')), langPicker),
         h('h1.h1', {}, t('Sign in to Margin')),
-        h('p.lede', {}, t('A free Steelfable account is optional, except for study groups. New here? The same steps create one.')),
+        h('p.lede', {}, t('Writing lessons and study groups need a free Steelfable account. New here? The same steps create one.')),
         ageRow,
         ageNote,
         // Above the buttons, so the terms can be read before agreeing to them.
@@ -212,7 +212,7 @@ export default function signin(root, S, ctx) {
         h(
           'p.hint',
           { style: 'max-width: 52ch' },
-          `${t('For people aged 18 and over.')} ${t('Your papers and progress are saved on this computer. To write lessons, your paper is sent to Anthropic’s AI through Steelfable’s server.')} `,
+          `${t('For people aged 18 and over.')} ${t('Your papers and progress stay on this computer. To write lessons, your paper is sent to Steelfable’s server, then to Anthropic’s AI.')} `,
           h('button.link.quiet', { type: 'button', onclick: () => window.margin.openPrivacy() }, t('Privacy policy')),
         ),
       ),

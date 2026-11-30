@@ -5,6 +5,7 @@ const { handle, take, MAX_BODY, MAX_DOC_TOKENS } = require('./handler');
 const env = { ANTHROPIC_API_KEY: 'sk-ant-test-' + 'x'.repeat(30) };
 const post = (path, body, headers = {}) => new Request(`https://ai.test${path}`, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
 const doc = { kind: 'text', data: 'A short paper.' };
+const as = async () => 'user-1'; // a signed-in account
 const gradeJob = { chapter: { title: 't', summary: 's' }, keyPoints: ['a'], prompt: 'p', answer: 'x' };
 
 // Stands in for Anthropic; nothing leaves the computer.
@@ -28,7 +29,7 @@ test('a grade is written by Haiku 5.5 in the learner’s language', async () => 
   await withClaude(
     () => message({ score: 2, covered: [], missed: [], feedback: 'ok' }),
     async (sent) => {
-      const res = await handle(post('/v1/grade', { ...gradeJob, language: 'nl' }), env, async () => true);
+      const res = await handle(post('/v1/grade', { ...gradeJob, language: 'nl' }), env, async () => true, as);
       assert.equal(res.status, 200);
       assert.equal((await res.json()).result.score, 2);
       assert.equal(sent.length, 1);
@@ -45,7 +46,7 @@ test('bad requests, web pages and a used-up day never reach Anthropic', async ()
     async () => {
       let counted = 0;
       const open = async () => (counted++, true);
-      const status = async (request, limit = open) => (await handle(request, env, limit)).status;
+      const status = async (request, limit = open) => (await handle(request, env, limit, as)).status;
       assert.equal(await status(post('/v1/chat', {})), 404);
       assert.equal(await status(post('/v1/grade', 'not json')), 400);
       assert.equal(await status(post('/v1/grade', { ...gradeJob, answer: 'x'.repeat(4001) })), 400);
@@ -55,9 +56,25 @@ test('bad requests, web pages and a used-up day never reach Anthropic', async ()
       assert.equal(await status(post('/v1/outline', 'x'.repeat(MAX_BODY + 1))), 413);
       assert.equal(await status(post('/v1/grade', gradeJob, { origin: 'https://evil.example' })), 403);
       assert.equal(counted, 0);
-      const full = await handle(post('/v1/grade', gradeJob), env, async () => false);
+      const full = await handle(post('/v1/grade', gradeJob), env, async () => false, as);
       assert.equal(full.status, 429);
       assert.equal((await full.json()).error.code, 'LIMIT');
+    },
+  );
+});
+
+test('lessons are written only for a signed-in account', async () => {
+  await withClaude(
+    () => assert.fail('Anthropic was called'),
+    async () => {
+      let counted = 0;
+      const open = async () => (counted++, true);
+      const res = await handle(post('/v1/grade', gradeJob), env, open, async () => null);
+      assert.equal(res.status, 401);
+      assert.equal((await res.json()).error.code, 'SIGNIN');
+      const bogus = await handle(post('/v1/grade', gradeJob, { authorization: 'Bearer abc' }), env, open);
+      assert.equal(bogus.status, 401);
+      assert.equal(counted, 0);
     },
   );
 });
@@ -66,7 +83,7 @@ test('a paper over the token cap is turned away before it is paid for', async ()
   await withClaude(
     () => Response.json({ input_tokens: MAX_DOC_TOKENS + 1 }),
     async (sent) => {
-      const res = await handle(post('/v1/outline', { doc }), env, async () => true);
+      const res = await handle(post('/v1/outline', { doc }), env, async () => true, as);
       assert.equal(res.status, 413);
       assert.equal(sent.length, 1);
       assert.ok(sent[0].url.includes('count_tokens'));
@@ -80,7 +97,7 @@ test('trouble with our key or credit is not explained to the learner', async () 
   await withClaude(
     () => Response.json({ type: 'error', error: { type: 'invalid_request_error', message: 'invalid x-api-key sk-ant-secret' } }, { status: 401 }),
     async () => {
-      const res = await handle(post('/v1/grade', gradeJob), env, async () => true);
+      const res = await handle(post('/v1/grade', gradeJob), env, async () => true, as);
       const text = await res.text();
       assert.equal(res.status, 503);
       assert.ok(!/api.?key|sk-ant/i.test(text));

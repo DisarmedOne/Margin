@@ -9,6 +9,10 @@ const MAX_DOC_TOKENS = 95_000;
 const IMAGES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 const MAX_PARTS = 10;
 
+// Steelfable's sign-in server. The publishable key is public; Supabase checks the user's own token.
+const SUPABASE = 'https://xtptqrzjiqstyxuoglbq.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_31IoDX-Xw8Y1EJvAHLccPg_xNmH83Aj';
+
 const bad = () => new ai.MarginError('BAD_REQUEST', '{name} could not process this document.', { name: 'Claude' });
 const tooBig = () => new ai.MarginError('TOO_BIG', 'This document is too long for one pass. Try a shorter file or split it.');
 
@@ -87,12 +91,23 @@ async function take(storage, who, caps, day) {
   return true;
 }
 
-// The visitor's network, scrambled. An IPv6 home gets many addresses, so only its first half counts.
-// shortcut: a plain hash can be reversed by trying every address; it is kept for one day only.
-async function visitor(request, day) {
-  const ip = request.headers.get('cf-connecting-ip') ?? 'local';
-  const network = ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${day}|${network}`));
+// The signed-in account's id, or null when the sign-in is missing or has ended.
+async function signedInUser(request) {
+  const auth = request.headers.get('authorization') ?? '';
+  if (!auth.startsWith('Bearer ') || auth.length < 20) return null;
+  const res = await fetch(`${SUPABASE}/auth/v1/user`, {
+    headers: { apikey: SUPABASE_KEY, authorization: auth },
+    signal: AbortSignal.timeout(10e3),
+  });
+  if (res.status === 401 || res.status === 403) return null;
+  if (!res.ok) throw new Error(`sign-in check failed: HTTP ${res.status}`);
+  const user = await res.json();
+  return typeof user?.id === 'string' ? user.id : null;
+}
+
+// One day's count per account, scrambled so the stored key is not the account id.
+async function visitor(userId, day) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${day}|${userId}`));
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
@@ -117,26 +132,29 @@ async function readBody(request) {
 const UNAVAILABLE = 'Margin’s AI is not available right now. Try again later.';
 function publicError(e) {
   const f = ai.friendly(e);
-  if (['REFUSAL', 'INCOMPLETE', 'TOO_BIG', 'BAD_REQUEST', 'LIMIT'].includes(f.code)) return { code: f.code, tkey: f.tkey, vars: f.vars };
+  if (['REFUSAL', 'INCOMPLETE', 'TOO_BIG', 'BAD_REQUEST', 'LIMIT', 'SIGNIN'].includes(f.code)) return { code: f.code, tkey: f.tkey, vars: f.vars };
   if (f.code === 'RATE') return { code: 'RATE', tkey: 'Margin’s AI is busy. Wait a minute, then try again.' };
   return { code: 'SERVER', tkey: UNAVAILABLE };
 }
-const STATUS = { LIMIT: 429, RATE: 429, TOO_BIG: 413, BAD_REQUEST: 400, REFUSAL: 422, INCOMPLETE: 502 };
+const STATUS = { SIGNIN: 401, LIMIT: 429, RATE: 429, TOO_BIG: 413, BAD_REQUEST: 400, REFUSAL: 422, INCOMPLETE: 502 };
 
 const reply = (status, body) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
-// `limit(who)` resolves to true when today still has room for this visitor.
-async function handle(request, env, limit) {
+// `limit(who)` resolves to true when today still has room for this account. `signedIn(request)`
+// gives the account id, or null when the sign-in is missing or has ended.
+async function handle(request, env, limit, signedIn = signedInUser) {
   const { pathname } = new URL(request.url);
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
   // Web pages may not use this: browsers always send Origin, and the desktop app never does.
   if (request.headers.get('origin')) return new Response(null, { status: 403 });
   try {
     if (!env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set');
+    const userId = await signedIn(request);
+    if (!userId) throw new ai.MarginError('SIGNIN', 'Sign in to Margin to write lessons. Your papers stay on this computer.');
     const body = await readBody(request);
     const job = plan(pathname, body ?? {});
     if (!job) return new Response(null, { status: 404 });
-    if (!(await limit(await visitor(request, new Date().toISOString().slice(0, 10))))) {
+    if (!(await limit(await visitor(userId, new Date().toISOString().slice(0, 10))))) {
       throw new ai.MarginError('LIMIT', 'Margin’s AI has reached its limit for today. Try again tomorrow.');
     }
     ai.configure('anthropic', env.ANTHROPIC_API_KEY);
