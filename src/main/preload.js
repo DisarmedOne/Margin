@@ -65,6 +65,7 @@ contextBridge.exposeInMainWorld('margin', {
   openData: () => call('open:data'),
   openPrivacy: () => call('open:privacy'),
   openPricing: () => call('open:pricing'),
+  proCheck: (route) => call('pro:check', route),
   openTerms: () => call('open:terms'),
   onUpdate: (cb) => {
     ipcRenderer.on('update-ready', (_e, update) => cb(update));

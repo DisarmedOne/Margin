@@ -675,4 +675,11 @@ export default {
   'First name': '名字',
   'Type your first name, or choose Skip.': '请输入名字，或选择跳过。',
   'Type your first name using letters only.': '名字只能使用文字。',
+  'Part of Margin Pro': 'Margin Pro 功能',
+  'Exam mode, the brain dump, flashcard export and unlimited papers come with Margin Pro.': '考试模式、默写回忆、导出抽认卡和无限量资料均包含在 Margin Pro 中。',
+  'See plans': '查看方案',
+  'Renews': '续订',
+  'The brain dump is part of Margin Pro.': '默写回忆是 Margin Pro 功能。',
+  'Exam mode is part of Margin Pro.': '考试模式是 Margin Pro 功能。',
+  'Exporting flashcards is part of Margin Pro.': '导出抽认卡是 Margin Pro 功能。',
 };

@@ -11,7 +11,7 @@ function describe(rows, now = new Date()) {
     if (!row) return [];
     const expiresAt = row.expiresAt ?? null;
     const daysLeft = expiresAt === null ? null : Math.max(0, Math.round((midnight(new Date(expiresAt)) - midnight(now)) / 864e5));
-    return [{ product, expiresAt, daysLeft }];
+    return [{ product, expiresAt, daysLeft, ...(row.renews === true && { renews: true }) }];
   });
 }
 

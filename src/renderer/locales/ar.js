@@ -676,4 +676,11 @@ export default {
   'First name': 'الاسم الأول',
   'Type your first name, or choose Skip.': 'اكتب اسمك الأول أو اختر تخطي.',
   'Type your first name using letters only.': 'اكتب اسمك الأول بالحروف فقط.',
+  'Part of Margin Pro': 'جزء من Margin Pro',
+  'Exam mode, the brain dump, flashcard export and unlimited papers come with Margin Pro.': 'يأتي Margin Pro مع وضع الاختبار وتفريغ الذاكرة وتصدير البطاقات وعدد غير محدود من الملفات.',
+  'See plans': 'عرض الخطط',
+  'Renews': 'يتجدد',
+  'The brain dump is part of Margin Pro.': 'تفريغ الذاكرة جزء من Margin Pro.',
+  'Exam mode is part of Margin Pro.': 'وضع الاختبار جزء من Margin Pro.',
+  'Exporting flashcards is part of Margin Pro.': 'تصدير البطاقات جزء من Margin Pro.',
 };

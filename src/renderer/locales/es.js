@@ -675,4 +675,11 @@ export default {
   'First name': 'Nombre',
   'Type your first name, or choose Skip.': 'Escribe tu nombre o elige Omitir.',
   'Type your first name using letters only.': 'Escribe tu nombre solo con letras.',
+  'Part of Margin Pro': 'Incluido en Margin Pro',
+  'Exam mode, the brain dump, flashcard export and unlimited papers come with Margin Pro.': 'El modo examen, el volcado de memoria, la exportación de tarjetas y documentos sin límite vienen con Margin Pro.',
+  'See plans': 'Ver planes',
+  'Renews': 'Se renueva',
+  'The brain dump is part of Margin Pro.': 'El volcado de memoria forma parte de Margin Pro.',
+  'Exam mode is part of Margin Pro.': 'El modo examen forma parte de Margin Pro.',
+  'Exporting flashcards is part of Margin Pro.': 'Exportar tarjetas forma parte de Margin Pro.',
 };

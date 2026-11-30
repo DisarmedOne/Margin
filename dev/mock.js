@@ -108,6 +108,7 @@
       const noName = new URLSearchParams(location.search).get('noname') === '1';
       return ok({ state: 'ok', email: 'reader@example.com', name: noName ? '' : 'Sam', needsName: noName, plans, unlimited: wanted === 'unlimited' });
     },
+  proCheck: (route) => ok(new URLSearchParams(location.search).has('locked') && route.name !== 'paper'),
     saveName: async () => {
       await wait(300);
       return ok(true);

@@ -676,4 +676,11 @@ export default {
   'First name': 'Имя',
   'Type your first name, or choose Skip.': 'Введите имя или нажмите «Пропустить».',
   'Type your first name using letters only.': 'Введите имя только буквами.',
+  'Part of Margin Pro': 'Входит в Margin Pro',
+  'Exam mode, the brain dump, flashcard export and unlimited papers come with Margin Pro.': 'Режим экзамена, выгрузка из памяти, экспорт карточек и неограниченное число материалов входят в Margin Pro.',
+  'See plans': 'Посмотреть тарифы',
+  'Renews': 'Продлевается',
+  'The brain dump is part of Margin Pro.': 'Выгрузка из памяти входит в Margin Pro.',
+  'Exam mode is part of Margin Pro.': 'Режим экзамена входит в Margin Pro.',
+  'Exporting flashcards is part of Margin Pro.': 'Экспорт карточек входит в Margin Pro.',
 };

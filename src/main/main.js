@@ -8,6 +8,7 @@ const srs = require('./srs');
 const updater = require('./updater');
 const account = require('./account');
 const accountCheck = require('./sync');
+const paywall = require('./paywall');
 const sources = require('./sources');
 const studyGroups = require('./groups');
 const { cardsCsv } = require('./cards-csv');
@@ -560,6 +561,7 @@ async function finishExam(id, answers) {
 const publicAccount = () => (S().account ? { email: S().account.email, name: S().account.name ?? '' } : null);
 
 async function saveAccount(r) {
+  delete S().pro;
   S().account = { email: r.email, session: safeStorage.encryptString(JSON.stringify(r.session)).toString('base64') };
   await store.save();
   return publicAccount();
@@ -608,7 +610,7 @@ async function accessToken() {
   return renewing;
 }
 
-const syncAccount = () =>
+const checkAccount = () =>
   accountCheck.check({
     current: () => S().account ?? null,
     token: accessToken,
@@ -617,11 +619,33 @@ const syncAccount = () =>
     unlimited: async () => !!(await limitApi.usage()).unlimited,
     save: () => store.save(),
     forget: async () => {
+      delete S().pro;
       delete S().account;
       S().guest = false;
       await store.save();
     },
   });
+
+// Plans are saved on every look, so Pro works offline until it ends.
+async function syncAccount() {
+  const result = await checkAccount();
+  if (result.state === 'ok') {
+    S().pro = [...result.plans, ...(result.unlimited ? [{ product: 'margin', expiresAt: null }] : [])];
+    await store.save();
+  }
+  return result;
+}
+
+// Asks the server once more before saying no, so a plan bought a minute ago opens straight away.
+async function proLocked() {
+  if (!paywall.locked(S(), 'margin')) return false;
+  if (S().account) await syncAccount().catch(() => {});
+  return paywall.locked(S(), 'margin');
+}
+const proOnly = (message, fn) => async (...args) => {
+  if (await proLocked()) throw new ai.MarginError('PRO', message);
+  return fn(...args);
+};
 
 const groupsApi = studyGroups.client(accessToken, () => S().profile);
 const limitApi = paperLimit.client(accessToken);
@@ -691,6 +715,7 @@ async function accountDelete() {
 
 async function accountSignOut() {
   const saved = S().account;
+  delete S().pro;
   delete S().account;
   S().guest = false;
   await store.save();
@@ -842,11 +867,12 @@ function registerIpc() {
   group('groups:code', 'replaceCode');
   group('groups:delete', 'remove');
   handle('exam:list', listExams);
-  handle('exam:save', saveExam);
+  handle('exam:save', proOnly('Exam mode is part of Margin Pro.', saveExam));
   handle('exam:remove', removeExam);
-  handle('exam:questions', (id) => exam.pickQuestions(findExam(id), S().papers));
-  handle('exam:finish', finishExam);
-  handle('cards:export', exportCards);
+  handle('exam:questions', proOnly('Exam mode is part of Margin Pro.', (id) => exam.pickQuestions(findExam(id), S().papers)));
+  handle('exam:finish', finishExam); // not guarded: an exam already taken is never thrown away
+  handle('cards:export', proOnly('Exporting flashcards is part of Margin Pro.', exportCards));
+  handle('pro:check', (route) => (['exams', 'dump'].includes(route?.name) ? proLocked() : false));
   handle('cards:list', deckView);
   handle('cards:save', saveCard);
   handle('cards:remove', removeCard);
@@ -883,6 +909,9 @@ app.whenReady().then(async () => {
     fs.appendFile(path.join(store.root(), 'margin.log'), line).catch(() => {});
   });
   registerIpc();
+  const askSale = () => paywall.refresh(S(), () => store.save());
+  askSale();
+  setInterval(askSale, 3 * 3600e3).unref();
   nativeTheme.on('updated', paintTitleBar);
   setNotificationId();
   createWindow();

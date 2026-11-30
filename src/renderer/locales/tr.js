@@ -675,4 +675,11 @@ export default {
   'First name': 'Ad',
   'Type your first name, or choose Skip.': 'Adınızı yazın veya Atla’yı seçin.',
   'Type your first name using letters only.': 'Adınızı yalnızca harflerle yazın.',
+  'Part of Margin Pro': 'Margin Pro’nun parçası',
+  'Exam mode, the brain dump, flashcard export and unlimited papers come with Margin Pro.': 'Sınav modu, zihin boşaltma, kart dışa aktarma ve sınırsız belge Margin Pro ile gelir.',
+  'See plans': 'Planları gör',
+  'Renews': 'Yenilenir',
+  'The brain dump is part of Margin Pro.': 'Zihin boşaltma Margin Pro’nun parçasıdır.',
+  'Exam mode is part of Margin Pro.': 'Sınav modu Margin Pro’nun parçasıdır.',
+  'Exporting flashcards is part of Margin Pro.': 'Kartları dışa aktarmak Margin Pro’nun parçasıdır.',
 };

@@ -675,4 +675,11 @@ export default {
   'First name': '이름',
   'Type your first name, or choose Skip.': '이름을 입력하거나 건너뛰기를 선택하세요.',
   'Type your first name using letters only.': '이름은 글자로만 입력하세요.',
+  'Part of Margin Pro': 'Margin Pro 기능',
+  'Exam mode, the brain dump, flashcard export and unlimited papers come with Margin Pro.': '시험 모드, 브레인 덤프, 플래시카드 내보내기, 무제한 자료는 Margin Pro에 포함됩니다.',
+  'See plans': '요금제 보기',
+  'Renews': '자동 갱신',
+  'The brain dump is part of Margin Pro.': '브레인 덤프는 Margin Pro 기능입니다.',
+  'Exam mode is part of Margin Pro.': '시험 모드는 Margin Pro 기능입니다.',
+  'Exporting flashcards is part of Margin Pro.': '플래시카드 내보내기는 Margin Pro 기능입니다.',
 };

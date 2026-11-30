@@ -1,5 +1,6 @@
 import { proName } from './plan.js';
 import { makeAccountSync } from './account-sync.js';
+import { proWall } from './pro-wall.js';
 import { askName } from './name-step.js';
 import { makeTopbar } from './topbar.js';
 import { h, iconEl, api, toast, setSound, plain, sound } from './ui.js';
@@ -27,10 +28,21 @@ let cleanup = null;
 
 const todayXp = (p) => p?.daily?.[p.today] || 0;
 
+// Screens that may be part of Pro.
+const PRO_SCREENS = ['exams'];
+
 const ctx = {
   go(route) {
-    S.route = route;
-    render();
+    const show = () => {
+      S.route = route;
+      render();
+    };
+    if (!PRO_SCREENS.includes(route.name)) return show();
+    // if the check itself fails, the screen opens; the main process still guards what matters
+    window.margin
+      .proCheck(route)
+      .then((r) => (r.ok && r.data ? proWall(() => window.margin.openPricing()) : show()))
+      .catch(show);
   },
   // The first screen once signed in, or after "Not now".
   enter() {

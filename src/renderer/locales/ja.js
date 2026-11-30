@@ -675,4 +675,11 @@ export default {
   'First name': '名',
   'Type your first name, or choose Skip.': '名前を入力するか、スキップを選んでください。',
   'Type your first name using letters only.': '名前は文字だけで入力してください。',
+  'Part of Margin Pro': 'Margin Pro の機能',
+  'Exam mode, the brain dump, flashcard export and unlimited papers come with Margin Pro.': '試験モード、ブレインダンプ、暗記カードの書き出し、無制限の教材は Margin Pro で使えます。',
+  'See plans': 'プランを見る',
+  'Renews': '自動更新',
+  'The brain dump is part of Margin Pro.': 'ブレインダンプは Margin Pro の機能です。',
+  'Exam mode is part of Margin Pro.': '試験モードは Margin Pro の機能です。',
+  'Exporting flashcards is part of Margin Pro.': '暗記カードの書き出しは Margin Pro の機能です。',
 };

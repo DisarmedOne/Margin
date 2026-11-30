@@ -675,4 +675,11 @@ export default {
   'First name': 'पहला नाम',
   'Type your first name, or choose Skip.': 'अपना पहला नाम लिखें या छोड़ें चुनें।',
   'Type your first name using letters only.': 'अपना पहला नाम केवल अक्षरों में लिखें।',
+  'Part of Margin Pro': 'Margin Pro का हिस्सा',
+  'Exam mode, the brain dump, flashcard export and unlimited papers come with Margin Pro.': 'परीक्षा मोड, ब्रेन डंप, फ़्लैशकार्ड एक्सपोर्ट और असीमित पेपर Margin Pro के साथ मिलते हैं।',
+  'See plans': 'प्लान देखें',
+  'Renews': 'नवीनीकरण',
+  'The brain dump is part of Margin Pro.': 'ब्रेन डंप Margin Pro का हिस्सा है।',
+  'Exam mode is part of Margin Pro.': 'परीक्षा मोड Margin Pro का हिस्सा है।',
+  'Exporting flashcards is part of Margin Pro.': 'फ़्लैशकार्ड एक्सपोर्ट करना Margin Pro का हिस्सा है।',
 };

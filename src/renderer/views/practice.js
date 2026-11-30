@@ -44,7 +44,21 @@ export default function practice(root, S, ctx) {
   }
 
   const dumpBox = h('section.tool');
+  let dumpLocked = false;
+  window.margin.proCheck({ name: 'dump' }).then((r) => {
+    if (!r.ok || !r.data) return;
+    dumpLocked = true;
+    drawDump();
+  });
   function drawDump() {
+    if (dumpLocked) {
+      dumpBox.replaceChildren(
+        h('p.label', {}, t('Brain dump')),
+        h('p.body', {}, t('The brain dump is part of Margin Pro.')),
+        h('div.row', {}, h('button.btn.secondary', { type: 'button', onclick: () => window.margin.openPricing() }, t('See plans'))),
+      );
+      return;
+    }
     const chapters = finished();
     const found = dump && chapters.find((x) => x.p.id === dump.paperId && x.ch === dump.ch);
     if (dump && !found) dump = null;

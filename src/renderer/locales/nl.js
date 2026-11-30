@@ -675,4 +675,11 @@ export default {
   'First name': 'Voornaam',
   'Type your first name, or choose Skip.': 'Typ je voornaam of kies Overslaan.',
   'Type your first name using letters only.': 'Typ je voornaam, alleen met letters.',
+  'Part of Margin Pro': 'Onderdeel van Margin Pro',
+  'Exam mode, the brain dump, flashcard export and unlimited papers come with Margin Pro.': 'De examenmodus, de braindump, flashcards exporteren en onbeperkt veel documenten horen bij Margin Pro.',
+  'See plans': 'Abonnementen bekijken',
+  'Renews': 'Wordt verlengd',
+  'The brain dump is part of Margin Pro.': 'De braindump hoort bij Margin Pro.',
+  'Exam mode is part of Margin Pro.': 'De examenmodus hoort bij Margin Pro.',
+  'Exporting flashcards is part of Margin Pro.': 'Flashcards exporteren hoort bij Margin Pro.',
 };

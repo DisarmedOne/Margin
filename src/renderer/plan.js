@@ -11,7 +11,7 @@ const dateOf = (p) => (p.expiresAt ? longDate(p.expiresAt) : '');
 // One "Ends" line when every plan ends the same day, otherwise one line for each app.
 function dates(plans) {
   const together = plans.every((p) => dateOf(p) === dateOf(plans[0]));
-  const lines = together ? [[t('Ends'), plans[0]]] : plans.map((p) => [p.unlimited ? NAMES[p.product] : `${NAMES[p.product]} Pro`, p]);
+  const lines = together ? [[plans[0].renews ? t('Renews') : t('Ends'), plans[0]]] : plans.map((p) => [p.unlimited ? NAMES[p.product] : `${NAMES[p.product]} Pro`, p]);
   return h(
     'dl.plan-dates',
     {},
@@ -24,7 +24,7 @@ function dates(plans) {
           'dd',
           {},
           h('b', {}, p.expiresAt ? longDate(p.expiresAt) : together ? t('Never') : t('No end date')),
-          p.expiresAt ? h('span', {}, p.daysLeft ? tn(p.daysLeft, '{n} day left|{n} days left') : t('Last day')) : null,
+          p.expiresAt && !p.renews ? h('span', {}, p.daysLeft ? tn(p.daysLeft, '{n} day left|{n} days left') : t('Last day')) : null,
         ),
       ),
     ),
