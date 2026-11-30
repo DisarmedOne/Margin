@@ -42,7 +42,6 @@ export default function settings(root, S, ctx) {
           err.textContent = '';
           try {
             S.account = await api(window.margin.deleteAccount());
-            S.guest = false;
             toast(t('Your account has been deleted.'));
             ctx.go({ name: 'signin' });
           } catch (e) {
@@ -95,7 +94,6 @@ export default function settings(root, S, ctx) {
             onclick: async () => {
               try {
                 S.account = await api(window.margin.signOut());
-                S.guest = false;
                 toast(t('Signed out.'));
                 ctx.go({ name: 'signin' });
               } catch (e) {
@@ -141,7 +139,7 @@ export default function settings(root, S, ctx) {
   const planBlock = () =>
     (plan ??= planCard({
       sync: S.account ? ctx.account : null,
-      gives: t('No limit on the number of papers, up to 40 pages a month.'),
+      gives: t('Up to 40 new papers a month.'),
       free: t('Paid plans are not available yet.'),
       upgrade: () => window.margin.openPricing(),
     }));

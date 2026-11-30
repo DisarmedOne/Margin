@@ -14,6 +14,7 @@
   // 2 US cents, so 200 a day can never spend more than about $3.50 a day.
   // A whole school can share one visitor address, so that cap is not tight.
   "vars": { "CALLS_PER_VISITOR": "60", "CALLS_PER_DAY": "200",
-    "PAGES_PER_MONTH": "40" },
+    "PAPERS_PER_MONTH": "40",
+    "PAGES_PER_PAPER": "50" },
   "observability": { "enabled": true }
 }

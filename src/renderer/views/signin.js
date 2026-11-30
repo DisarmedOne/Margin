@@ -11,26 +11,10 @@ let googleStep = null;
 // The age box starts unticked. Kept here so redrawing the screen doesn't clear it.
 let adult = false;
 
-// Shown first until someone signs in or chooses "Not now". Signing in is also how an account is created.
+// Shown until someone signs in. Signing in is also how an account is created.
 export default function signin(root, S, ctx) {
   const holder = h('div', { style: 'max-width: 420px' });
 
-  const skip = h(
-    'button.link.quiet',
-    {
-      type: 'button',
-      onclick: async () => {
-        if (!adult) return nudge();
-        try {
-          S.guest = await api(window.margin.skipSignIn());
-          ctx.enter();
-        } catch (e) {
-          toast(e.message);
-        }
-      },
-    },
-    t('Not now'),
-  );
   const ageBox = h('input', {
     type: 'checkbox',
     onchange: (e) => {
@@ -40,10 +24,10 @@ export default function signin(root, S, ctx) {
     },
   });
   ageBox.checked = adult;
-  // Signing in and "Not now" both wait for the age box. They look off but can still be
-  // pressed, so that pressing one can point at the box.
+  // Signing in waits for the age box. The buttons look off but can still be pressed,
+  // so that pressing one can point at the box.
   const lock = () => {
-    for (const b of [...holder.querySelectorAll('[data-adult]'), skip]) b.setAttribute('aria-disabled', String(!adult));
+    for (const b of holder.querySelectorAll('[data-adult]')) b.setAttribute('aria-disabled', String(!adult));
   };
   const ageNote = h('p.error-text', { role: 'alert' });
   const ageRow = h('label.agecheck', {}, ageBox, h('span', {}, t('I am 18 or older.')));
@@ -198,16 +182,15 @@ export default function signin(root, S, ctx) {
       {},
       h(
         'section.left',
-        { style: 'padding-top: var(--s5); padding-bottom: var(--s4); gap: var(--s3)' }, // keeps "Not now" and the privacy link in view at the smallest window size
+        { style: 'padding-top: var(--s5); padding-bottom: var(--s4); gap: var(--s3)' }, // keeps the privacy link in view at the smallest window size
         h('div.spread', { style: 'align-items: center; margin-bottom: var(--s5)' }, h('div.wordmark', { style: 'padding:0' }, h('b', {}, 'Margin'), h('i')), langPicker),
         h('h1.h1', {}, t('Sign in to Margin')),
-        h('p.lede', {}, t('Writing lessons and study groups need a free Steelfable account. New here? The same steps create one.')),
+        h('p.lede', {}, t('Margin needs a free Steelfable account. New here? The same steps create one.')),
         ageRow,
         ageNote,
         // Above the buttons, so the terms can be read before agreeing to them.
         h('p.hint', {}, `${t('By continuing, you agree to the terms.')} `, h('button.link.quiet', { type: 'button', onclick: () => window.margin.openTerms() }, t('Terms'))),
         holder,
-        h('div', {}, skip),
         // Said before anyone gives an email address.
         h(
           'p.hint',

@@ -26,8 +26,7 @@ const fresh = () => ({
   papers: [],
   cards: [],
   removedCards: [],
-  // Using Margin without an account, and the papers counted that way.
-  guest: false,
+  // Fingerprints of the papers counted on this computer.
   guestPapers: [],
   lastReminder: null,
   exams: [],

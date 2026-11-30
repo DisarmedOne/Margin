@@ -43,7 +43,7 @@ const ctx = {
       .then((r) => (r.ok && r.data ? proWall(() => window.margin.openPricing()) : show()))
       .catch(show);
   },
-  // The first screen once signed in, or after "Not now".
+  // The first screen once signed in.
   enter() {
     ctx.go({ name: 'library' });
   },
@@ -143,7 +143,6 @@ const accountSync = makeAccountSync({
   // Signed out elsewhere, suspended or deleted. A lesson in progress is left alone until it ends.
   onEnded() {
     S.account = null;
-    S.guest = false;
     toast(t('You have been signed out. Sign in again.'));
     if (!FOCUS.has(S.route.name)) ctx.go({ name: 'signin' });
   },
@@ -152,8 +151,8 @@ ctx.account = accountSync;
 accountSync.watch();
 
 function render() {
-  // Checked here, in one place: nothing opens until someone has signed in or chosen "Not now".
-  if (!S.account && !S.guest) S.route = { name: 'signin' };
+  // Checked here, in one place: nothing opens until someone has signed in.
+  if (!S.account) S.route = { name: 'signin' };
   const swap = () => {
     cleanup?.();
     cleanup = null;

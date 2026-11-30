@@ -1,7 +1,7 @@
 // Margin's AI server. It holds the Anthropic key and does exactly three jobs: plan a paper, write a
 // level, grade an explanation. It is open to everyone (no account needed), so it is never a free
 // pass-through to Claude: the prompts live here, every field is checked, calls are capped per day,
-// and each account gets lessons for a set number of new pages a month.
+// and each account gets lessons for a set number of new papers a month, each of limited length.
 const ai = require('../src/main/ai');
 const { countPages } = require('./pages');
 
@@ -93,21 +93,23 @@ async function take(storage, who, caps, day) {
   return true;
 }
 
-// One account's pages this month. A document is paid for once; its later levels are free, also in a
+// One account's new papers this month. A document counts once; its later levels are free, also in a
 // later month. `storage` belongs to this account's own Durable Object, one request at a time.
+// `max` is { papers, pages }: papers a month and pages in one paper.
 async function charge(storage, doc, pages, max, month) {
   if (await storage.get(`doc:${doc}`)) return { ok: true, charged: false };
-  const used = (await storage.get('month')) === month ? ((await storage.get('used')) ?? 0) : 0;
-  if (used + pages > max) return { ok: false, left: Math.max(0, max - used) };
-  await storage.put({ month, used: used + pages, [`doc:${doc}`]: true });
+  if (pages > max.pages) return { ok: false, why: 'long' };
+  const used = (await storage.get('month')) === month ? ((await storage.get('papers')) ?? 0) : 0;
+  if (used >= max.papers) return { ok: false, why: 'month' };
+  await storage.put({ month, papers: used + 1, [`doc:${doc}`]: true });
   return { ok: true, charged: true };
 }
 
-// The lesson could not be written, so the pages go back.
+// The lesson could not be written, so the paper does not count.
 // shortcut: a second call for the same new document, made while the first was still failing, stays free.
-async function refund(storage, doc, pages, month) {
+async function refund(storage, doc, month) {
   if (!(await storage.delete(`doc:${doc}`))) return;
-  if ((await storage.get('month')) === month) await storage.put('used', Math.max(0, ((await storage.get('used')) ?? 0) - pages));
+  if ((await storage.get('month')) === month) await storage.put('papers', Math.max(0, ((await storage.get('papers')) ?? 0) - 1));
 }
 
 const sha256 = async (text) => {
@@ -122,8 +124,8 @@ async function documentKey(doc) {
   return sha256(prints.sort().join('\n'));
 }
 
-// Pages are counted per email address, written the same way as paper_email_key() in
-// supabase/papers.sql, so deleting the account and signing up again gives no new pages.
+// Papers are counted per email address, written the same way as paper_email_key() in
+// supabase/papers.sql, so deleting the account and signing up again starts nothing over.
 function accountKey({ id, email }) {
   const [name, domain] = String(email ?? '').trim().toLowerCase().split('@');
   if (!domain) return sha256(`id:${id}`);
@@ -150,10 +152,10 @@ async function signedInUser(request) {
 // One day's count per account, scrambled so the stored key is not the account id.
 const visitor = (userId, day) => sha256(`${day}|${userId}`);
 
-const noPages = (pages, left, max) =>
-  pages > max
-    ? new ai.MarginError('PAGES', 'Pages in this paper: {pages}. Margin writes lessons for up to {max} pages a month, so try a shorter file or split it.', { pages, max })
-    : new ai.MarginError('PAGES', 'Pages in this paper: {pages}. Pages left this month: {left} of {max}. Pages reset on the 1st.', { pages, left, max });
+const refused = (why, pages, max) =>
+  why === 'long'
+    ? new ai.MarginError('PAGES', 'Pages in this paper: {pages}. One paper can have up to {max} pages, so try a shorter file or split it.', { pages, max: max.pages })
+    : new ai.MarginError('PAGES', 'You have reached this month’s limit of {max} new papers. It starts again on the 1st.', { max: max.papers });
 
 // Read in pieces, so a body without a length header cannot fill the memory.
 async function readBody(request) {
@@ -186,7 +188,7 @@ const reply = (status, body) => Response.json(body, { status, headers: { 'cache-
 
 // `limit(who)` resolves to true when today still has room for this account. `signedIn(request)`
 // gives the account, or null when the sign-in is missing or has ended. `quota(key)` gives that
-// account's monthly pages: { max, charge(doc, pages), refund(doc, pages) }.
+// account's monthly papers: { max: { papers, pages }, charge(doc, pages), refund(doc) }.
 async function handle(request, env, limit, quota, signedIn = signedInUser) {
   const { pathname } = new URL(request.url);
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
@@ -203,7 +205,7 @@ async function handle(request, env, limit, quota, signedIn = signedInUser) {
       throw new ai.MarginError('LIMIT', 'Margin’s AI has reached its limit for today. Try again tomorrow.');
     }
     ai.configure('anthropic', env.ANTHROPIC_API_KEY);
-    let paid; // set when this call took pages from the month
+    let paid; // set when this call added a paper to the month
     if (job.doc) {
       const tokens = await ai.countTokens(job.doc);
       if (tokens > MAX_DOC_TOKENS) throw tooBig();
@@ -212,8 +214,8 @@ async function handle(request, env, limit, quota, signedIn = signedInUser) {
       const key = await documentKey(job.doc);
       const pages = countPages(job.doc, tokens);
       const taken = await account.charge(key, pages);
-      if (!taken.ok) throw noPages(pages, taken.left, account.max);
-      if (taken.charged) paid = () => account.refund(key, pages);
+      if (!taken.ok) throw refused(taken.why, pages, account.max);
+      if (taken.charged) paid = () => account.refund(key);
     }
     // Set and used with no pause in between: ai.js reads both before its first await,
     // so one learner's choices cannot leak into another's request.

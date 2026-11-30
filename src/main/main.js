@@ -569,7 +569,6 @@ const checkAccount = () =>
     forget: async () => {
       delete S().pro;
       delete S().account;
-      S().guest = false;
       await store.save();
     },
   });
@@ -656,7 +655,6 @@ async function accountDelete() {
     await store.save();
   });
   delete S().account;
-  S().guest = false;
   await store.save();
   return null;
 }
@@ -665,7 +663,6 @@ async function accountSignOut() {
   const saved = S().account;
   delete S().pro;
   delete S().account;
-  S().guest = false;
   await store.save();
   try {
     await account.signOut(readSession(saved));
@@ -699,13 +696,7 @@ function registerIpc() {
     languages: ai.LANGUAGES,
     version: app.getVersion(),
     account: publicAccount(),
-    guest: S().guest,
   }));
-  handle('account:skip', async () => {
-    S().guest = true;
-    await store.save();
-    return true;
-  });
   handle('account:send', account.sendCode);
   handle('account:verify', accountVerify);
   handle('account:google', accountGoogle);

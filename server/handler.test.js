@@ -19,10 +19,10 @@ function memory() {
     deleteAll: async () => map.clear(),
   };
 }
-function pageQuota(storage = memory(), month = '2026-11', max = 40) {
-  return () => ({ max, charge: (d, n) => charge(storage, d, n, max, month), refund: (d, n) => refund(storage, d, n, month) });
+function paperQuota(storage = memory(), month = '2026-11', max = { papers: 40, pages: 50 }) {
+  return () => ({ max, charge: (d, n) => charge(storage, d, n, max, month), refund: (d) => refund(storage, d, month) });
 }
-const free = pageQuota();
+const free = paperQuota();
 const gradeJob = { chapter: { title: 't', summary: 's' }, keyPoints: ['a'], prompt: 'p', answer: 'x' };
 
 // Stands in for Anthropic; nothing leaves the computer.
@@ -148,16 +148,19 @@ test('pages: a PDF counts its own, text is estimated, a picture is one', () => {
   assert.equal(countPages({ kind: 'pdf', data: Buffer.from('%PDF locked').toString('base64') }, 9000), 5);
 });
 
-test('an account gets 40 new pages a month; a paid document stays free', async () => {
+test('an account gets a set number of new papers a month; a counted paper stays free', async () => {
   const storage = memory();
-  assert.deepEqual(await charge(storage, 'a', 30, 40, '2026-11'), { ok: true, charged: true });
-  assert.deepEqual(await charge(storage, 'a', 30, 40, '2026-11'), { ok: true, charged: false });
-  assert.deepEqual(await charge(storage, 'b', 11, 40, '2026-11'), { ok: false, left: 10 });
-  assert.equal((await charge(storage, 'b', 10, 40, '2026-11')).ok, true);
-  await refund(storage, 'b', 10, '2026-11');
-  assert.equal((await charge(storage, 'c', 11, 40, '2026-11')).left, 10);
-  assert.equal((await charge(storage, 'c', 40, 40, '2026-12')).ok, true);
-  assert.equal((await charge(storage, 'a', 30, 40, '2026-12')).charged, false);
+  const max = { papers: 2, pages: 50 };
+  const add = (doc, pages, month = '2026-11') => charge(storage, doc, pages, max, month);
+  assert.deepEqual(await add('long', 51), { ok: false, why: 'long' });
+  assert.deepEqual(await add('a', 50), { ok: true, charged: true });
+  assert.deepEqual(await add('a', 50), { ok: true, charged: false });
+  assert.equal((await add('b', 1)).charged, true);
+  assert.deepEqual(await add('c', 1), { ok: false, why: 'month' });
+  await refund(storage, 'b', '2026-11');
+  assert.equal((await add('c', 1)).charged, true);
+  assert.equal((await add('d', 1, '2026-12')).charged, true);
+  assert.equal((await add('a', 50, '2026-12')).charged, false);
 });
 
 test('the same address and the same files give the same codes', async () => {
@@ -170,10 +173,10 @@ test('the same address and the same files give the same codes', async () => {
   assert.notEqual(await documentKey(a), await documentKey(b));
 });
 
-test('past the month’s pages nothing is written, also not through /v1/level; a failure costs no pages', async () => {
+test('past a limit nothing is written, also not through /v1/level; a failed paper does not count', async () => {
   const storage = memory();
-  const quota = pageQuota(storage);
-  const long = (letter) => ({ kind: 'text', data: (letter + ' ').repeat(500 * 30) }); // 30 pages
+  const quota = paperQuota(storage, '2026-11', { papers: 1, pages: 50 });
+  const paper = (letter, pages = 30) => ({ kind: 'text', data: (letter + ' ').repeat(500 * pages) });
   const level = (d) => post('/v1/level', { doc: d, outline: { chapters: [{ title: 't', summary: 's', concepts: [] }] }, index: 0 });
   let broken = true;
   await withClaude(
@@ -183,18 +186,20 @@ test('past the month’s pages nothing is written, also not through /v1/level; a
     },
     async (sent) => {
       const run = (request) => handle(request, env, async () => true, quota, as);
-      await run(post('/v1/outline', { doc: long('a') }));
-      assert.equal(await storage.get('used'), 0);
+      await run(post('/v1/outline', { doc: paper('a') }));
+      assert.equal(await storage.get('papers'), 0);
       broken = false;
-      assert.equal((await run(post('/v1/outline', { doc: long('a') }))).status, 200);
-      assert.equal(await storage.get('used'), 30);
-      const before = sent.length;
-      const res = await run(level(long('b')));
-      assert.equal(res.status, 429);
-      const { error } = await res.json();
-      assert.equal(error.code, 'PAGES');
-      assert.deepEqual(error.vars, { pages: 30, left: 10, max: 40 });
-      assert.deepEqual(sent.slice(before).map((s) => s.url.includes('count_tokens')), [true]);
+      assert.equal((await run(post('/v1/outline', { doc: paper('a') }))).status, 200);
+      assert.equal(await storage.get('papers'), 1);
+      for (const [doc, vars] of [[paper('b'), { max: 1 }], [paper('c', 51), { pages: 51, max: 50 }]]) {
+        const before = sent.length;
+        const res = await run(level(doc));
+        assert.equal(res.status, 429);
+        const { error } = await res.json();
+        assert.equal(error.code, 'PAGES');
+        assert.deepEqual(error.vars, vars);
+        assert.deepEqual(sent.slice(before).map((s) => s.url.includes('count_tokens')), [true]);
+      }
     },
   );
 });
