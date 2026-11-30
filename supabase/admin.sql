@@ -86,6 +86,30 @@ create table if not exists public.admin_watch_state (
 alter table public.admin_events enable row level security;
 alter table public.admin_watch_state enable row level security;
 revoke all on public.admin_events, public.admin_watch_state from anon, authenticated;
+-- Automatic welcome emails: one row each. No address and no message text is kept here.
+create table if not exists public.auto_mail (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  kind text not null check (kind in ('welcome', 'pro')),
+  products text[] not null default '{}',
+  created_at timestamptz not null default now(),
+  token_hash bytea,         -- of the one-time code for the current try
+  tried_at timestamptz,
+  tries integer not null default 0,
+  taken_at timestamptz,     -- the website's server has the address
+  sent boolean              -- null while waiting, or if the result never came back
+);
+create unique index if not exists auto_mail_one_welcome on public.auto_mail (user_id) where kind = 'welcome';
+-- When automatic email was switched on. Accounts and plans from before it get nothing.
+create table if not exists public.auto_mail_since (id boolean primary key default true check (id), at timestamptz not null default now());
+insert into public.auto_mail_since default values on conflict do nothing;
+alter table public.entitlements add column if not exists mailed_at timestamptz;
+-- plans from before count as mailed, so changing one later does not welcome anyone
+update public.entitlements set mailed_at = granted_at where mailed_at is null and granted_at < (select at from public.auto_mail_since);
+
+alter table public.auto_mail enable row level security;
+alter table public.auto_mail_since enable row level security;
+revoke all on public.auto_mail, public.auto_mail_since from anon, authenticated;
 alter table public.admin_drafts enable row level security;
 revoke all on public.admin_drafts from anon, authenticated;
 alter table public.admins enable row level security;
@@ -178,7 +202,8 @@ begin
         from unnest(array['margin', 'indent', 'fluent']) p(product)),
     -- the same limits as admin_mail_start and contact_slot
     'mailToday', (select coalesce(sum(recipients), 0) from public.admin_mail_log
-        where at > now() - interval '24 hours' and sent is distinct from false),
+        where at > now() - interval '24 hours' and sent is distinct from false)
+        + (select count(*) from public.auto_mail where taken_at > now() - interval '24 hours' and sent is distinct from false),
     'contactToday', (select count(*) from public.contact_log where at > now() - interval '24 hours'),
     'signups', (select jsonb_agg(jsonb_build_object('day', d::date,
           'n', (select count(*) from auth.users where (created_at at time zone 'utc')::date = d::date)) order by d)
@@ -482,6 +507,90 @@ begin
   return true;
 end $$;
 
+-- ---------- automatic welcome emails ----------
+-- Notes who is due one, then hands out a one-time code for up to 5 of them. Called by auto_mail_run() in automail.sql.
+create or replace function public.auto_mail_queue() returns table (mail_id bigint, token text)
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_since timestamptz := (select at from public.auto_mail_since);
+  v_left bigint;
+  v_id bigint;
+  v_token text;
+begin
+  perform pg_advisory_xact_lock(hashtext('admin_mail'));
+
+  -- a new account, once its address is proven and the first-name question is answered or skipped
+  insert into public.auto_mail (user_id, kind)
+  select u.id, 'welcome' from auth.users u
+   where u.created_at >= v_since and u.email_confirmed_at is not null and coalesce(u.email, '') <> ''
+     and coalesce(u.banned_until <= now(), true) and u.raw_user_meta_data ->> 'name_asked' = 'true'
+  on conflict do nothing;
+
+  -- plans given since then, one email for all that are new at once. A changed end date keeps mailed_at.
+  with fresh as (
+    update public.entitlements e set mailed_at = now()
+     where e.mailed_at is null and e.granted_at >= v_since and (e.expires_at is null or e.expires_at > now())
+       and exists (select 1 from auth.users u where u.id = e.user_id and u.email_confirmed_at is not null and coalesce(u.email, '') <> '')
+    returning e.user_id, e.product)
+  insert into public.auto_mail (user_id, kind, products)
+  select f.user_id, 'pro', array_agg(f.product order by f.product) from fresh f group by f.user_id;
+
+  -- 70, not Resend's 100: the rest stays free for sign-in codes and the contact form
+  v_left := 70 - (select coalesce(sum(l.recipients), 0) from public.admin_mail_log l where l.at > now() - interval '24 hours' and l.sent is distinct from false)
+    - (select count(*) from public.auto_mail where taken_at > now() - interval '24 hours' and sent is distinct from false);
+
+  for v_id in
+    select a.id from public.auto_mail a
+     where a.sent is null and a.taken_at is null and a.tries < 3 and a.created_at > now() - interval '3 days'
+       and (a.tried_at is null or a.tried_at < now() - interval '10 minutes')
+     order by a.id limit greatest(least(v_left, 5), 0)
+  loop
+    v_token := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+    update public.auto_mail a set token_hash = sha256(convert_to(v_token, 'UTF8')), tried_at = now(), tries = a.tries + 1 where a.id = v_id;
+    mail_id := v_id;
+    token := v_token;
+    return next;
+  end loop;
+end $$;
+
+-- For the website's server. Open to anyone, but useless without the one-time code, which works once
+-- and for 10 minutes.
+create or replace function public.auto_mail_take(p_id bigint, p_token text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_mail public.auto_mail;
+  v_user auth.users;
+  v_plans jsonb;
+begin
+  update public.auto_mail set taken_at = now()
+   where id = p_id and token_hash = sha256(convert_to(coalesce(p_token, ''), 'UTF8')) and taken_at is null and sent is null
+     and tried_at > now() - interval '10 minutes'
+  returning * into v_mail;
+  if v_mail.id is null then return null; end if;
+
+  select * into v_user from auth.users u
+   where u.id = v_mail.user_id and u.email_confirmed_at is not null and coalesce(u.email, '') <> '' and coalesce(u.banned_until <= now(), true);
+  -- only plans still held
+  select jsonb_agg(jsonb_build_object('product', e.product, 'expiresAt', e.expires_at) order by e.product) into v_plans
+    from public.entitlements e
+   where e.user_id = v_mail.user_id and e.product = any (v_mail.products) and (e.expires_at is null or e.expires_at > now());
+  if v_user.id is null or (v_mail.kind = 'pro' and v_plans is null) then
+    update public.auto_mail set sent = false where id = p_id;
+    return null;
+  end if;
+  return jsonb_build_object('kind', v_mail.kind, 'email', v_user.email, 'name', v_user.raw_user_meta_data ->> 'display_name',
+    'plans', coalesce(v_plans, '[]'::jsonb));
+end $$;
+
+create or replace function public.auto_mail_done(p_id bigint, p_token text, p_sent boolean) returns void
+language sql security definer set search_path = '' as $$
+  -- a clear "not sent" is tried again, up to 3 times
+  update public.auto_mail
+     set sent = case when p_sent then true when tries >= 3 then false end,
+         taken_at = case when p_sent or tries >= 3 then taken_at end
+   where id = p_id and token_hash = sha256(convert_to(coalesce(p_token, ''), 'UTF8')) and taken_at is not null and sent is null and p_sent is not null
+$$;
+
 -- ---------- email ----------
 -- Picks the recipients here, from real accounts, so the website can never send to an arbitrary address.
 -- p_user is one account; leave it out to write to every account (needs a fresh code).
@@ -502,8 +611,8 @@ begin
   -- One send at a time, so two together cannot both pass the daily limit.
   perform pg_advisory_xact_lock(hashtext('admin_mail'));
   -- 90 of Resend's 100 free emails a day: the rest stays free for sign-in codes.
-  select coalesce(sum(recipients), 0) into v_today from public.admin_mail_log
-   where at > now() - interval '24 hours' and sent is distinct from false;
+  select coalesce(sum(recipients), 0) + (select count(*) from public.auto_mail where taken_at > now() - interval '24 hours' and sent is distinct from false)
+    into v_today from public.admin_mail_log where at > now() - interval '24 hours' and sent is distinct from false;
   if v_today + cardinality(v_emails) > 90 then
     return jsonb_build_object('error', 'limit', 'left', greatest(90 - v_today, 0), 'needed', cardinality(v_emails));
   end if;
@@ -548,7 +657,7 @@ end $$;
 -- Everything starts closed, then only what a signed-in person may call is opened.
 revoke all on function
   public.admin_require(boolean, boolean), public.admin_note(uuid, text, uuid, text), public.admin_target(uuid),
-  public.admin_watch_record(text, text),
+  public.admin_watch_record(text, text), public.auto_mail_queue(), public.auto_mail_take(bigint, text), public.auto_mail_done(bigint, text, boolean),
   public.admin_status(), public.my_plans(), public.admin_overview(), public.admin_users(text, text, integer, uuid),
   public.admin_admins(), public.admin_groups(text, integer), public.admin_activity(integer),
   public.admin_plan_set(uuid, text[], timestamptz, text), public.admin_plan_remove(uuid, text), public.admin_papers_reset(uuid),
@@ -564,5 +673,8 @@ grant execute on function
   public.admin_group_delete(uuid), public.admin_add(text), public.admin_remove(uuid),
   public.admin_mail_start(text, text, uuid, bigint), public.admin_mail_done(bigint, boolean), public.admin_draft_discard(bigint)
 to authenticated;
+
+-- the website's server has no sign-in; the one-time code is what protects these two
+grant execute on function public.auto_mail_take(bigint, text), public.auto_mail_done(bigint, text, boolean) to anon;
 
 notify pgrst, 'reload schema';

@@ -184,6 +184,47 @@ begin
   perform public.admin_watch_record('page:privacy', '<main>' || repeat('We keep your address. ', 12) || 'We now ask your first name.</main>');
   assert (select notes like E'%not listed):\n- We now ask your first name.' from public.admin_drafts), 'notes list only what is new';
 
+  -- Automatic welcome emails
+  perform public.admin_plan_remove(amy, 'margin');
+  delete from public.auto_mail; -- undone with everything else
+  delete from public.admin_mail_log;
+  delete from public.entitlements;
+  update public.auto_mail_since set at = now() - interval '1 hour';
+  update auth.users set created_at = now() - interval '2 days';
+  update auth.users set created_at = now(), raw_user_meta_data = '{"display_name": "Amy"}' where id = amy;
+  assert (select count(*) from public.auto_mail_queue()) = 0, 'not before the name question; old accounts never';
+  update auth.users set raw_user_meta_data = '{"display_name": "Amy", "name_asked": true}' where id in (amy, boss);
+  create temp table due on commit drop as select * from public.auto_mail_queue();
+  assert (select count(*) from due) = 1 and (select count(*) from public.auto_mail where user_id = amy and kind = 'welcome') = 1, 'one welcome, new account only';
+  assert (select count(*) from public.auto_mail_queue()) = 0, 'not handed out again straight away';
+  assert public.auto_mail_take((select mail_id from due), repeat('0', 64)) is null, 'wrong code';
+  r := public.auto_mail_take((select mail_id from due), (select token from due));
+  assert r ->> 'email' = amy || '@test.invalid' and r ->> 'kind' = 'welcome' and r ->> 'name' = 'Amy', 'right code';
+  assert public.auto_mail_take((select mail_id from due), (select token from due)) is null, 'code works once';
+  perform public.auto_mail_done((select mail_id from due), repeat('0', 64), true);
+  assert (select sent is null from public.auto_mail), 'wrong code marks nothing';
+  perform public.auto_mail_done((select mail_id from due), (select token from due), false);
+  assert (select sent is null and taken_at is null from public.auto_mail), 'refused: waits to be tried again';
+  update public.auto_mail set sent = true, taken_at = now();
+  perform public.admin_plan_set(boss, array['margin', 'fluent']);
+  drop table due;
+  create temp table due on commit drop as select * from public.auto_mail_queue();
+  assert (select count(*) from due) = 1, 'two plans at once, one email';
+  r := public.auto_mail_take((select mail_id from due), (select token from due));
+  assert r ->> 'kind' = 'pro' and jsonb_array_length(r -> 'plans') = 2, 'both plans';
+  perform public.auto_mail_done((select mail_id from due), (select token from due), true);
+  perform public.admin_plan_set(boss, array['margin'], now() + interval '9 days');
+  assert (select count(*) from public.auto_mail_queue()) = 0, 'a new end date sends nothing';
+  perform public.admin_plan_set(boss, array['indent']);
+  perform public.admin_plan_remove(boss, 'indent');
+  assert (select count(*) from public.auto_mail_queue()) = 0, 'removed before sending';
+  insert into public.admin_mail_log (sender, subject, to_everyone, recipients, sent) values ('a', 'b', true, 68, true);
+  perform public.admin_plan_set(boss, array['indent']);
+  assert (select count(*) from public.auto_mail_queue()) = 0, 'gives way when the day is nearly full';
+  assert (public.admin_overview() ->> 'mailToday')::int = 70, 'counted with the rest';
+  assert has_function_privilege('anon', 'public.auto_mail_take(bigint, text)', 'execute') and not has_function_privilege('anon', 'public.auto_mail_queue()', 'execute')
+    and not has_function_privilege('authenticated', 'public.auto_mail_queue()', 'execute'), 'only the code-protected two are open';
+
   -- The record: what happened is there, with no address stored in it
   r := public.admin_activity();
   assert (r ->> 'total')::int >= 10, 'actions recorded';
@@ -197,7 +238,7 @@ begin
   assert pg_temp.error_of('select public.admin_overview()') = 'margin:forbidden', 'removed admin is out';
 
   -- Nothing is reachable around the functions
-  assert not exists (select 1 from unnest(array['admins', 'admin_mail_log', 'admin_audit', 'admin_drafts', 'admin_events', 'admin_watch_state', 'entitlements']) t,
+  assert not exists (select 1 from unnest(array['admins', 'admin_mail_log', 'admin_audit', 'admin_drafts', 'admin_events', 'admin_watch_state', 'auto_mail', 'auto_mail_since', 'entitlements']) t,
     unnest(array['anon', 'authenticated']) who where has_table_privilege(who, 'public.' || t, 'select,insert,update,delete')), 'tables closed';
   assert not exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
     where s.nspname = 'public' and (p.proname like 'admin\_%' or p.proname = 'my_plans') and has_function_privilege('anon', p.oid, 'execute')), 'nothing for signed-out users';
