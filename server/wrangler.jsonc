@@ -15,6 +15,10 @@
   // A whole school can share one visitor address, so that cap is not tight.
   "vars": { "CALLS_PER_VISITOR": "60", "CALLS_PER_DAY": "200",
     "PAPERS_PER_MONTH": "40",
-    "PAGES_PER_PAPER": "50" },
+    "PAGES_PER_PAPER": "50",
+    // Calls that carry a document, per month: for one account and for one of its papers. A paper read
+    // to the end is 1 outline and up to 8 levels. At about 2 cents at most, 500 is about $10.
+    "DOC_CALLS_PER_MONTH": "500",
+    "CALLS_PER_PAPER": "20" },
   "observability": { "enabled": true }
 }

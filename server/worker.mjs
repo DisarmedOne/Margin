@@ -32,7 +32,7 @@ export default {
     const caps = { visitor: Number(env.CALLS_PER_VISITOR), day: Number(env.CALLS_PER_DAY) };
     const counter = env.LIMITS.get(env.LIMITS.idFromName('all'));
     const month = new Date().toISOString().slice(0, 7); // UTC: the count starts again on the 1st
-    const max = { papers: Number(env.PAPERS_PER_MONTH), pages: Number(env.PAGES_PER_PAPER) };
+    const max = { papers: Number(env.PAPERS_PER_MONTH), pages: Number(env.PAGES_PER_PAPER), calls: Number(env.DOC_CALLS_PER_MONTH), perPaper: Number(env.CALLS_PER_PAPER) };
     const quota = (key) => {
       const account = env.LIMITS.get(env.LIMITS.idFromName(`account:${key}`));
       return { max, charge: (doc, pages) => account.charge(doc, pages, max, month), refund: (doc) => account.refund(doc, month) };

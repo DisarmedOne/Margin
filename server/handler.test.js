@@ -163,6 +163,35 @@ test('an account gets a set number of new papers a month; a counted paper stays 
   assert.equal((await add('a', 50, '2026-12')).charged, false);
 });
 
+test('document calls are capped per paper and per account, each month; a failed paper keeps its calls', async () => {
+  const storage = memory();
+  const max = { papers: 40, pages: 50, calls: 5, perPaper: 3 };
+  const add = (doc, month = '2026-11') => charge(storage, doc, 1, max, month);
+  for (let i = 0; i < 3; i++) assert.equal((await add('a')).ok, true);
+  assert.deepEqual(await add('a'), { ok: false, why: 'repeat' });
+  await add('b');
+  await refund(storage, 'b', '2026-11');
+  await add('b');
+  assert.deepEqual(await add('c'), { ok: false, why: 'calls' });
+  assert.equal(await storage.get('papers'), 2); // the refused paper took no place
+  assert.deepEqual(await add('a', '2026-12'), { ok: true, charged: false });
+});
+
+test('a paper past its call limit never reaches the model', async () => {
+  const quota = paperQuota(memory(), '2026-11', { papers: 40, pages: 50, calls: 500, perPaper: 1 });
+  const level = () => post('/v1/level', { doc, outline: { chapters: [{ title: 't', summary: 's', concepts: [] }] }, index: 0 });
+  await quota().charge(await documentKey(doc), 1);
+  await withClaude(
+    () => Response.json({ input_tokens: 100 }),
+    async (sent) => {
+      const res = await handle(level(), env, async () => true, quota, as);
+      assert.equal(res.status, 429);
+      assert.equal((await res.json()).error.tkey, 'This paper has reached its limit for this month. It starts again on the 1st.');
+      assert.equal(sent.length, 1);
+    },
+  );
+});
+
 test('the same address and the same files give the same codes', async () => {
   const key = (email) => accountKey({ id: 'u', email });
   assert.equal(await key('Jan.Jansen+x@GoogleMail.com'), await key('janjansen@gmail.com'));

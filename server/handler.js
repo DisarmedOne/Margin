@@ -93,16 +93,27 @@ async function take(storage, who, caps, day) {
   return true;
 }
 
-// One account's new papers this month. A document counts once; its later levels are free, also in a
-// later month. `storage` belongs to this account's own Durable Object, one request at a time.
-// `max` is { papers, pages }: papers a month and pages in one paper.
+// One account's new papers this month. A document counts once; its later levels take no new place,
+// also in a later month. Every call that carries a document is also counted, per paper and for the
+// whole account, because each one costs money. A failed call stays counted for the same reason.
+// `storage` belongs to this account's own Durable Object, one request at a time.
+// `max` is { papers, pages, calls, perPaper }: new papers a month, pages in one paper, document
+// calls a month for the account and for one paper.
 async function charge(storage, doc, pages, max, month) {
-  if (await storage.get(`doc:${doc}`)) return { ok: true, charged: false };
-  if (pages > max.pages) return { ok: false, why: 'long' };
-  const used = (await storage.get('month')) === month ? ((await storage.get('papers')) ?? 0) : 0;
-  if (used >= max.papers) return { ok: false, why: 'month' };
-  await storage.put({ month, papers: used + 1, [`doc:${doc}`]: true });
-  return { ok: true, charged: true };
+  const known = await storage.get(`doc:${doc}`);
+  let used = 0;
+  if (!known) {
+    if (pages > max.pages) return { ok: false, why: 'long' };
+    used = (await storage.get('month')) === month ? ((await storage.get('papers')) ?? 0) : 0;
+    if (used >= max.papers) return { ok: false, why: 'month' };
+  }
+  const thisMonth = (v) => (v?.month === month ? v.n : 0);
+  const all = thisMonth(await storage.get('calls'));
+  const own = thisMonth(await storage.get(`calls:${doc}`));
+  if (own >= max.perPaper) return { ok: false, why: 'repeat' };
+  if (all >= max.calls) return { ok: false, why: 'calls' };
+  await storage.put({ calls: { month, n: all + 1 }, [`calls:${doc}`]: { month, n: own + 1 }, ...(!known && { month, papers: used + 1, [`doc:${doc}`]: true }) });
+  return { ok: true, charged: !known };
 }
 
 // The lesson could not be written, so the paper does not count.
@@ -152,10 +163,14 @@ async function signedInUser(request) {
 // One day's count per account, scrambled so the stored key is not the account id.
 const visitor = (userId, day) => sha256(`${day}|${userId}`);
 
-const refused = (why, pages, max) =>
-  why === 'long'
-    ? new ai.MarginError('PAGES', 'Pages in this paper: {pages}. One paper can have up to {max} pages, so try a shorter file or split it.', { pages, max: max.pages })
-    : new ai.MarginError('PAGES', 'You have reached this month’s limit of {max} new papers. It starts again on the 1st.', { max: max.papers });
+// The wording and values for each reason charge() gives.
+const REFUSALS = {
+  long: (pages, max) => ['Pages in this paper: {pages}. One paper can have up to {max} pages, so try a shorter file or split it.', { pages, max: max.pages }],
+  month: (pages, max) => ['You have reached this month’s limit of {max} new papers. It starts again on the 1st.', { max: max.papers }],
+  repeat: () => ['This paper has reached its limit for this month. It starts again on the 1st.', {}],
+  calls: () => ['You have reached this month’s limit for writing lessons. It starts again on the 1st.', {}],
+};
+const refused = (why, pages, max) => new ai.MarginError('PAGES', ...REFUSALS[why](pages, max));
 
 // Read in pieces, so a body without a length header cannot fill the memory.
 async function readBody(request) {
