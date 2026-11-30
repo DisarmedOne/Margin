@@ -141,7 +141,7 @@ export default function settings(root, S, ctx) {
   const planBlock = () =>
     (plan ??= planCard({
       sync: S.account ? ctx.account : null,
-      gives: t('No limit on new papers.'),
+      gives: t('No limit on the number of papers, up to 40 pages a month.'),
       free: t('Paid plans are not available yet.'),
       upgrade: () => window.margin.openPricing(),
     }));

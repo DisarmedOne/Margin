@@ -11,7 +11,7 @@ export function proWall(openPricing) {
       'form',
       { method: 'dialog' },
       h('h2.h2', { id: 'pro-title' }, t('Part of Margin Pro').replace('{app}', 'Margin')),
-      h('p.small', {}, t('Exam mode, the brain dump, flashcard export and unlimited papers come with Margin Pro.')),
+      h('p.small', {}, t('Exam mode, the brain dump, flashcard export and more than 3 papers come with Margin Pro.')),
       h('div.row', {}, h('button.btn', { type: 'button', onclick: () => (openPricing(), dialog.close()) }, t('See plans')), h('button.link.quiet', { type: 'submit' }, t('Not now'))),
     ),
   );

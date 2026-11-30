@@ -1,7 +1,9 @@
 // Margin's AI server. It holds the Anthropic key and does exactly three jobs: plan a paper, write a
 // level, grade an explanation. It is open to everyone (no account needed), so it is never a free
-// pass-through to Claude: the prompts live here, every field is checked, and calls are capped per day.
+// pass-through to Claude: the prompts live here, every field is checked, calls are capped per day,
+// and each account gets lessons for a set number of new pages a month.
 const ai = require('../src/main/ai');
+const { countPages } = require('./pages');
 
 const MAX_BODY = 12 * 1024 * 1024;
 // Above 100,000 input tokens Haiku 5.5 costs five times more. This leaves room for the prompt.
@@ -91,7 +93,47 @@ async function take(storage, who, caps, day) {
   return true;
 }
 
-// The signed-in account's id, or null when the sign-in is missing or has ended.
+// One account's pages this month. A document is paid for once; its later levels are free, also in a
+// later month. `storage` belongs to this account's own Durable Object, one request at a time.
+async function charge(storage, doc, pages, max, month) {
+  if (await storage.get(`doc:${doc}`)) return { ok: true, charged: false };
+  const used = (await storage.get('month')) === month ? ((await storage.get('used')) ?? 0) : 0;
+  if (used + pages > max) return { ok: false, left: Math.max(0, max - used) };
+  await storage.put({ month, used: used + pages, [`doc:${doc}`]: true });
+  return { ok: true, charged: true };
+}
+
+// The lesson could not be written, so the pages go back.
+// shortcut: a second call for the same new document, made while the first was still failing, stays free.
+async function refund(storage, doc, pages, month) {
+  if (!(await storage.delete(`doc:${doc}`))) return;
+  if ((await storage.get('month')) === month) await storage.put('used', Math.max(0, ((await storage.get('used')) ?? 0) - pages));
+}
+
+const sha256 = async (text) => {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+};
+
+// The same files make the same code, whatever their names, order or study goal.
+async function documentKey(doc) {
+  const parts = doc.kind === 'set' ? doc.parts : [doc];
+  const prints = await Promise.all(parts.map((p) => sha256(`${p.kind}\n${p.data}`)));
+  return sha256(prints.sort().join('\n'));
+}
+
+// Pages are counted per email address, written the same way as paper_email_key() in
+// supabase/papers.sql, so deleting the account and signing up again gives no new pages.
+function accountKey({ id, email }) {
+  const [name, domain] = String(email ?? '').trim().toLowerCase().split('@');
+  if (!domain) return sha256(`id:${id}`);
+  let local = name.split('+')[0];
+  const google = domain === 'gmail.com' || domain === 'googlemail.com';
+  if (google) local = local.replaceAll('.', '');
+  return sha256(`email:${local}@${google ? 'gmail.com' : domain}`);
+}
+
+// The signed-in account (id and email), or null when the sign-in is missing or has ended.
 async function signedInUser(request) {
   const auth = request.headers.get('authorization') ?? '';
   if (!auth.startsWith('Bearer ') || auth.length < 20) return null;
@@ -102,14 +144,16 @@ async function signedInUser(request) {
   if (res.status === 401 || res.status === 403) return null;
   if (!res.ok) throw new Error(`sign-in check failed: HTTP ${res.status}`);
   const user = await res.json();
-  return typeof user?.id === 'string' ? user.id : null;
+  return typeof user?.id === 'string' ? { id: user.id, email: user.email } : null;
 }
 
 // One day's count per account, scrambled so the stored key is not the account id.
-async function visitor(userId, day) {
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${day}|${userId}`));
-  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
+const visitor = (userId, day) => sha256(`${day}|${userId}`);
+
+const noPages = (pages, left, max) =>
+  pages > max
+    ? new ai.MarginError('PAGES', 'Pages in this paper: {pages}. Margin writes lessons for up to {max} pages a month, so try a shorter file or split it.', { pages, max })
+    : new ai.MarginError('PAGES', 'Pages in this paper: {pages}. Pages left this month: {left} of {max}. Pages reset on the 1st.', { pages, left, max });
 
 // Read in pieces, so a body without a length header cannot fill the memory.
 async function readBody(request) {
@@ -132,38 +176,55 @@ async function readBody(request) {
 const UNAVAILABLE = 'Margin’s AI is not available right now. Try again later.';
 function publicError(e) {
   const f = ai.friendly(e);
-  if (['REFUSAL', 'INCOMPLETE', 'TOO_BIG', 'BAD_REQUEST', 'LIMIT', 'SIGNIN'].includes(f.code)) return { code: f.code, tkey: f.tkey, vars: f.vars };
+  if (['REFUSAL', 'INCOMPLETE', 'TOO_BIG', 'BAD_REQUEST', 'LIMIT', 'PAGES', 'SIGNIN'].includes(f.code)) return { code: f.code, tkey: f.tkey, vars: f.vars };
   if (f.code === 'RATE') return { code: 'RATE', tkey: 'Margin’s AI is busy. Wait a minute, then try again.' };
   return { code: 'SERVER', tkey: UNAVAILABLE };
 }
-const STATUS = { SIGNIN: 401, LIMIT: 429, RATE: 429, TOO_BIG: 413, BAD_REQUEST: 400, REFUSAL: 422, INCOMPLETE: 502 };
+const STATUS = { SIGNIN: 401, LIMIT: 429, PAGES: 429, RATE: 429, TOO_BIG: 413, BAD_REQUEST: 400, REFUSAL: 422, INCOMPLETE: 502 };
 
 const reply = (status, body) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 // `limit(who)` resolves to true when today still has room for this account. `signedIn(request)`
-// gives the account id, or null when the sign-in is missing or has ended.
-async function handle(request, env, limit, signedIn = signedInUser) {
+// gives the account, or null when the sign-in is missing or has ended. `quota(key)` gives that
+// account's monthly pages: { max, charge(doc, pages), refund(doc, pages) }.
+async function handle(request, env, limit, quota, signedIn = signedInUser) {
   const { pathname } = new URL(request.url);
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
   // Web pages may not use this: browsers always send Origin, and the desktop app never does.
   if (request.headers.get('origin')) return new Response(null, { status: 403 });
   try {
     if (!env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set');
-    const userId = await signedIn(request);
-    if (!userId) throw new ai.MarginError('SIGNIN', 'Sign in to Margin to write lessons. Your papers stay on this computer.');
+    const user = await signedIn(request);
+    if (!user) throw new ai.MarginError('SIGNIN', 'Sign in to Margin to write lessons. Your papers stay on this computer.');
     const body = await readBody(request);
     const job = plan(pathname, body ?? {});
     if (!job) return new Response(null, { status: 404 });
-    if (!(await limit(await visitor(userId, new Date().toISOString().slice(0, 10))))) {
+    if (!(await limit(await visitor(user.id, new Date().toISOString().slice(0, 10))))) {
       throw new ai.MarginError('LIMIT', 'Margin’s AI has reached its limit for today. Try again tomorrow.');
     }
     ai.configure('anthropic', env.ANTHROPIC_API_KEY);
-    if (job.doc && (await ai.countTokens(job.doc)) > MAX_DOC_TOKENS) throw tooBig();
+    let paid; // set when this call took pages from the month
+    if (job.doc) {
+      const tokens = await ai.countTokens(job.doc);
+      if (tokens > MAX_DOC_TOKENS) throw tooBig();
+      // Every call that carries a document must have paid for it, so /v1/level is no way around.
+      const account = quota(await accountKey(user));
+      const key = await documentKey(job.doc);
+      const pages = countPages(job.doc, tokens);
+      const taken = await account.charge(key, pages);
+      if (!taken.ok) throw noPages(pages, taken.left, account.max);
+      if (taken.charged) paid = () => account.refund(key, pages);
+    }
     // Set and used with no pause in between: ai.js reads both before its first await,
     // so one learner's choices cannot leak into another's request.
     ai.setLanguage(ai.LANGUAGES[body.language] ? body.language : 'en');
     ai.setLevelLength(body.length);
-    return reply(200, { result: await job.run() });
+    try {
+      return reply(200, { result: await job.run() });
+    } catch (e) {
+      await paid?.();
+      throw e;
+    }
   } catch (e) {
     const error = publicError(e);
     // The log keeps the reason, never the paper or the answer.
@@ -172,4 +233,4 @@ async function handle(request, env, limit, signedIn = signedInUser) {
   }
 }
 
-module.exports = { handle, take, MAX_BODY, MAX_DOC_TOKENS };
+module.exports = { handle, take, charge, refund, accountKey, documentKey, MAX_BODY, MAX_DOC_TOKENS };

@@ -1,11 +1,28 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { handle, take, MAX_BODY, MAX_DOC_TOKENS } = require('./handler');
+const zlib = require('node:zlib');
+const { handle, take, charge, refund, accountKey, documentKey, MAX_BODY, MAX_DOC_TOKENS } = require('./handler');
+const { countPages, pdfPages, textPages } = require('./pages');
 
 const env = { ANTHROPIC_API_KEY: 'sk-ant-test-' + 'x'.repeat(30) };
 const post = (path, body, headers = {}) => new Request(`https://ai.test${path}`, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
 const doc = { kind: 'text', data: 'A short paper.' };
-const as = async () => 'user-1'; // a signed-in account
+const as = async () => ({ id: 'user-1', email: 'a@example.com' }); // a signed-in account
+
+// A Durable Object's storage, in memory.
+function memory() {
+  const map = new Map();
+  return {
+    get: async (k) => map.get(k),
+    put: async (k, v) => void (typeof k === 'object' ? Object.entries(k).forEach(([a, b]) => map.set(a, b)) : map.set(k, v)),
+    delete: async (k) => map.delete(k),
+    deleteAll: async () => map.clear(),
+  };
+}
+function pageQuota(storage = memory(), month = '2026-11', max = 40) {
+  return () => ({ max, charge: (d, n) => charge(storage, d, n, max, month), refund: (d, n) => refund(storage, d, n, month) });
+}
+const free = pageQuota();
 const gradeJob = { chapter: { title: 't', summary: 's' }, keyPoints: ['a'], prompt: 'p', answer: 'x' };
 
 // Stands in for Anthropic; nothing leaves the computer.
@@ -29,7 +46,7 @@ test('a grade is written by Haiku 5.5 in the learner’s language', async () => 
   await withClaude(
     () => message({ score: 2, covered: [], missed: [], feedback: 'ok' }),
     async (sent) => {
-      const res = await handle(post('/v1/grade', { ...gradeJob, language: 'nl' }), env, async () => true, as);
+      const res = await handle(post('/v1/grade', { ...gradeJob, language: 'nl' }), env, async () => true, free, as);
       assert.equal(res.status, 200);
       assert.equal((await res.json()).result.score, 2);
       assert.equal(sent.length, 1);
@@ -46,7 +63,7 @@ test('bad requests, web pages and a used-up day never reach Anthropic', async ()
     async () => {
       let counted = 0;
       const open = async () => (counted++, true);
-      const status = async (request, limit = open) => (await handle(request, env, limit, as)).status;
+      const status = async (request, limit = open) => (await handle(request, env, limit, free, as)).status;
       assert.equal(await status(post('/v1/chat', {})), 404);
       assert.equal(await status(post('/v1/grade', 'not json')), 400);
       assert.equal(await status(post('/v1/grade', { ...gradeJob, answer: 'x'.repeat(4001) })), 400);
@@ -56,7 +73,7 @@ test('bad requests, web pages and a used-up day never reach Anthropic', async ()
       assert.equal(await status(post('/v1/outline', 'x'.repeat(MAX_BODY + 1))), 413);
       assert.equal(await status(post('/v1/grade', gradeJob, { origin: 'https://evil.example' })), 403);
       assert.equal(counted, 0);
-      const full = await handle(post('/v1/grade', gradeJob), env, async () => false, as);
+      const full = await handle(post('/v1/grade', gradeJob), env, async () => false, free, as);
       assert.equal(full.status, 429);
       assert.equal((await full.json()).error.code, 'LIMIT');
     },
@@ -69,10 +86,10 @@ test('lessons are written only for a signed-in account', async () => {
     async () => {
       let counted = 0;
       const open = async () => (counted++, true);
-      const res = await handle(post('/v1/grade', gradeJob), env, open, async () => null);
+      const res = await handle(post('/v1/grade', gradeJob), env, open, free, async () => null);
       assert.equal(res.status, 401);
       assert.equal((await res.json()).error.code, 'SIGNIN');
-      const bogus = await handle(post('/v1/grade', gradeJob, { authorization: 'Bearer abc' }), env, open);
+      const bogus = await handle(post('/v1/grade', gradeJob, { authorization: 'Bearer abc' }), env, open, free);
       assert.equal(bogus.status, 401);
       assert.equal(counted, 0);
     },
@@ -83,7 +100,7 @@ test('a paper over the token cap is turned away before it is paid for', async ()
   await withClaude(
     () => Response.json({ input_tokens: MAX_DOC_TOKENS + 1 }),
     async (sent) => {
-      const res = await handle(post('/v1/outline', { doc }), env, async () => true, as);
+      const res = await handle(post('/v1/outline', { doc }), env, async () => true, free, as);
       assert.equal(res.status, 413);
       assert.equal(sent.length, 1);
       assert.ok(sent[0].url.includes('count_tokens'));
@@ -97,7 +114,7 @@ test('trouble with our key or credit is not explained to the learner', async () 
   await withClaude(
     () => Response.json({ type: 'error', error: { type: 'invalid_request_error', message: 'invalid x-api-key sk-ant-secret' } }, { status: 401 }),
     async () => {
-      const res = await handle(post('/v1/grade', gradeJob), env, async () => true, as);
+      const res = await handle(post('/v1/grade', gradeJob), env, async () => true, free, as);
       const text = await res.text();
       assert.equal(res.status, 503);
       assert.ok(!/api.?key|sk-ant/i.test(text));
@@ -113,4 +130,71 @@ test('calls are capped per visitor and for everyone, and the count starts again 
   assert.deepEqual([await take(storage, 'a', caps, 'mon'), await take(storage, 'a', caps, 'mon'), await take(storage, 'a', caps, 'mon')], [true, true, false]);
   assert.deepEqual([await take(storage, 'b', caps, 'mon'), await take(storage, 'c', caps, 'mon')], [true, false]);
   assert.equal(await take(storage, 'a', caps, 'tue'), true);
+});
+
+test('pages: a PDF counts its own, text is estimated, a picture is one', () => {
+  const plain = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Pages /Resources << /Font << >> >> /Count 12 /Kids [2 0 R] >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 5 >>\nendobj\n3 0 obj\n<< /Type /Outlines /Count 99 >>\nendobj');
+  assert.equal(pdfPages(plain), 12);
+  const inside = zlib.deflateSync('7 0 8 40 <</Count 57/Type/Pages/Kids[9 0 R]>>');
+  const packed = Buffer.concat([Buffer.from('%PDF-1.7\n4 0 obj\n<</Type/ObjStm/N 1/First 4/Filter/FlateDecode>>\nstream\n'), inside, Buffer.from('\nendstream\nendobj')]);
+  assert.equal(pdfPages(packed), 57);
+  assert.equal(pdfPages(Buffer.from('%PDF-1.7 locked')), 0);
+  assert.equal(textPages('word '.repeat(1001)), 3);
+  assert.equal(textPages('x'.repeat(7001)), 3);
+  assert.equal(textPages('字'.repeat(2500)), 3);
+  assert.equal(textPages('short'), 1);
+  const set = { kind: 'set', parts: [{ kind: 'pdf', data: plain.toString('base64') }, { kind: 'image', data: 'x' }, { kind: 'text', data: 'word '.repeat(600) }] };
+  assert.equal(countPages(set, 100), 15);
+  assert.equal(countPages({ kind: 'pdf', data: Buffer.from('%PDF locked').toString('base64') }, 9000), 5);
+});
+
+test('an account gets 40 new pages a month; a paid document stays free', async () => {
+  const storage = memory();
+  assert.deepEqual(await charge(storage, 'a', 30, 40, '2026-11'), { ok: true, charged: true });
+  assert.deepEqual(await charge(storage, 'a', 30, 40, '2026-11'), { ok: true, charged: false });
+  assert.deepEqual(await charge(storage, 'b', 11, 40, '2026-11'), { ok: false, left: 10 });
+  assert.equal((await charge(storage, 'b', 10, 40, '2026-11')).ok, true);
+  await refund(storage, 'b', 10, '2026-11');
+  assert.equal((await charge(storage, 'c', 11, 40, '2026-11')).left, 10);
+  assert.equal((await charge(storage, 'c', 40, 40, '2026-12')).ok, true);
+  assert.equal((await charge(storage, 'a', 30, 40, '2026-12')).charged, false);
+});
+
+test('the same address and the same files give the same codes', async () => {
+  const key = (email) => accountKey({ id: 'u', email });
+  assert.equal(await key('Jan.Jansen+x@GoogleMail.com'), await key('janjansen@gmail.com'));
+  assert.notEqual(await key('jan.jansen@example.com'), await key('janjansen@example.com'));
+  const a = { kind: 'text', data: '1', name: 'a' };
+  const b = { kind: 'text', data: '2' };
+  assert.equal(await documentKey({ kind: 'set', parts: [a, b] }), await documentKey({ kind: 'set', parts: [b, { ...a, name: 'z' }], goal: 'exam' }));
+  assert.notEqual(await documentKey(a), await documentKey(b));
+});
+
+test('past the month’s pages nothing is written, also not through /v1/level; a failure costs no pages', async () => {
+  const storage = memory();
+  const quota = pageQuota(storage);
+  const long = (letter) => ({ kind: 'text', data: (letter + ' ').repeat(500 * 30) }); // 30 pages
+  const level = (d) => post('/v1/level', { doc: d, outline: { chapters: [{ title: 't', summary: 's', concepts: [] }] }, index: 0 });
+  let broken = true;
+  await withClaude(
+    (url) => {
+      if (url.includes('count_tokens')) return Response.json({ input_tokens: 100 });
+      return broken ? Response.json({ type: 'error', error: { type: 'invalid_request_error', message: 'no' } }, { status: 400 }) : message({ title: 'T', authors: 'A', field: 'F', oneLiner: 'O', studyMinutes: 5, chapters: [{ title: 't', summary: 's', concepts: [] }, { title: 'u', summary: 's', concepts: [] }] });
+    },
+    async (sent) => {
+      const run = (request) => handle(request, env, async () => true, quota, as);
+      await run(post('/v1/outline', { doc: long('a') }));
+      assert.equal(await storage.get('used'), 0);
+      broken = false;
+      assert.equal((await run(post('/v1/outline', { doc: long('a') }))).status, 200);
+      assert.equal(await storage.get('used'), 30);
+      const before = sent.length;
+      const res = await run(level(long('b')));
+      assert.equal(res.status, 429);
+      const { error } = await res.json();
+      assert.equal(error.code, 'PAGES');
+      assert.deepEqual(error.vars, { pages: 30, left: 10, max: 40 });
+      assert.deepEqual(sent.slice(before).map((s) => s.url.includes('count_tokens')), [true]);
+    },
+  );
 });
