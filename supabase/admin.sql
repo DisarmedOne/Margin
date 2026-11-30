@@ -110,6 +110,68 @@ update public.entitlements set mailed_at = granted_at where mailed_at is null an
 alter table public.auto_mail enable row level security;
 alter table public.auto_mail_since enable row level security;
 revoke all on public.auto_mail, public.auto_mail_since from anon, authenticated;
+-- ---------- paid plans ----------
+-- Kept apart from entitlements (plans an admin gives), so giving or removing one never touches what
+-- someone paid for. Only paddle_event() writes here.
+create table if not exists public.paid_subscriptions (
+  id text primary key,                      -- Paddle's subscription id
+  user_id uuid references auth.users (id) on delete set null,
+  products text[] not null,
+  status text not null,
+  paid_until timestamptz,
+  renews boolean not null,
+  occurred_at timestamptz not null,         -- of the newest notice applied; older ones are ignored
+  mailed_at timestamptz
+);
+create index if not exists paid_subscriptions_user on public.paid_subscriptions (user_id);
+-- Which Paddle price unlocks what. Filled in once the prices exist, one row for each product a price
+-- includes (Max has three):  insert into public.payment_prices values ('pri_...', 'margin');
+create table if not exists public.payment_prices (
+  price_id text not null,
+  product text not null check (product in ('margin', 'indent', 'fluent')),
+  primary key (price_id, product)
+);
+-- Every notice that got through the signature check. No names, addresses or card details.
+create table if not exists public.payment_events (
+  event_id text primary key,
+  event_type text not null,
+  subscription_id text,
+  occurred_at timestamptz not null,
+  received_at timestamptz not null default now(),
+  outcome text not null                     -- applied, stale, ignored or unmatched
+);
+alter table public.paid_subscriptions enable row level security;
+alter table public.payment_prices enable row level security;
+alter table public.payment_events enable row level security;
+revoke all on public.paid_subscriptions, public.payment_prices, public.payment_events from anon, authenticated;
+
+-- What an account has, given or paid. One row for each product: the one that lasts longest.
+create or replace function public.plan_access(p_user uuid) returns table (product text, expires_at timestamptz, paid boolean, renews boolean)
+language sql stable security definer set search_path = '' as $$
+  select distinct on (x.product) x.product, x.expires_at, x.paid, x.renews from (
+    select e.product, e.expires_at, false as paid, false as renews from public.entitlements e
+     where e.user_id = p_user and (e.expires_at is null or e.expires_at > now())
+    union all
+    -- 3 days of slack for a renewal notice that arrives late
+    select p, s.paid_until, true, s.renews from public.paid_subscriptions s, unnest(s.products) p
+     where s.user_id = p_user and s.status in ('active', 'trialing', 'past_due')
+       and s.paid_until + case when s.renews then interval '3 days' else interval '0' end > now()
+  ) x
+  order by x.product, (x.expires_at is null) desc, x.expires_at desc, x.paid desc
+$$;
+
+-- Nobody is left paying for an account that no longer exists, however the deletion is asked for.
+create or replace function public.paid_block_delete() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.paid_subscriptions s where s.user_id = old.id and s.renews and s.status in ('active', 'trialing', 'past_due')) then
+    raise exception 'margin:paying';
+  end if;
+  return old;
+end $$;
+drop trigger if exists paid_block_delete on auth.users;
+create trigger paid_block_delete before delete on auth.users for each row execute function public.paid_block_delete();
+
 alter table public.admin_drafts enable row level security;
 revoke all on public.admin_drafts from anon, authenticated;
 alter table public.admins enable row level security;
@@ -174,8 +236,15 @@ $$;
 
 create or replace function public.my_plans() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('product', product, 'expiresAt', expires_at) order by product), '[]'::jsonb)
-  from public.entitlements where user_id = auth.uid() and (expires_at is null or expires_at > now())
+  select coalesce(jsonb_agg(jsonb_build_object('product', a.product, 'expiresAt', a.expires_at, 'paid', a.paid, 'renews', a.renews) order by a.product), '[]'::jsonb)
+  from public.plan_access(auth.uid()) a
+$$;
+
+-- replaces the one in papers.sql, so a paid Margin plan lifts the limit too (run this file after that one)
+create or replace function public.paper_is_unlimited() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.paper_unlimited where user_id = auth.uid())
+      or exists (select 1 from public.plan_access(auth.uid()) a where a.product = 'margin')
 $$;
 
 -- ---------- reading ----------
@@ -197,9 +266,11 @@ begin
     'groups', (select count(*) from public.groups),
     'admins', (select count(*) from public.admins),
     'papers', (select count(*) from public.paper_usage),
-    'plans', (select jsonb_object_agg(p.product, (select count(*) from public.entitlements e
-          where e.product = p.product and (e.expires_at is null or e.expires_at > now())))
+    'plans', (select jsonb_object_agg(p.product, (select count(*) from auth.users u
+          where exists (select 1 from public.plan_access(u.id) a where a.product = p.product)))
         from unnest(array['margin', 'indent', 'fluent']) p(product)),
+    -- payment notices from the last 30 days that no account or price matched
+    'unmatchedPayments', (select count(*) from public.payment_events where outcome = 'unmatched' and received_at > now() - interval '30 days'),
     -- the same limits as admin_mail_start and contact_slot
     'mailToday', (select coalesce(sum(recipients), 0) from public.admin_mail_log
         where at > now() - interval '24 hours' and sent is distinct from false)
@@ -236,7 +307,7 @@ begin
      where (p_id is null or a.id = p_id)
        and (v_find = '' or position(v_find in lower(coalesce(a.email, ''))) > 0)
        and case coalesce(p_filter, 'all')
-             when 'plan' then exists (select 1 from public.entitlements e where e.user_id = a.id and (e.expires_at is null or e.expires_at > now()))
+             when 'plan' then exists (select 1 from public.plan_access(a.id))
                               or exists (select 1 from public.paper_unlimited p where p.user_id = a.id)
              when 'admins' then exists (select 1 from public.admins m where m.user_id = a.id)
              when 'suspended' then coalesce(a.banned_until > now(), false)
@@ -264,6 +335,9 @@ begin
         'papers', case when coalesce(a.email, '') = '' then 0 else public.paper_count(public.paper_email_key(a.email)) end,
         'paperMax', public.paper_max(),
         'unlimited', exists (select 1 from public.paper_unlimited p where p.user_id = a.id),
+        'paid', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'products', s.products, 'status', s.status, 'paidUntil', s.paid_until, 'renews', s.renews,
+              'active', exists (select 1 from public.plan_access(a.id) x where x.paid)) order by s.id)
+            from public.paid_subscriptions s where s.user_id = a.id), '[]'::jsonb),
         'groups', (select count(*) from public.group_members g where g.user_id = a.id),
         'lastStudied', (select max(g.active_on) from public.group_members g where g.user_id = a.id),
         'plans', coalesce((select jsonb_agg(jsonb_build_object('product', e.product, 'expiresAt', e.expires_at, 'note', e.note,
@@ -535,6 +609,14 @@ begin
   insert into public.auto_mail (user_id, kind, products)
   select f.user_id, 'pro', array_agg(f.product order by f.product) from fresh f group by f.user_id;
 
+  with bought as (
+    update public.paid_subscriptions s set mailed_at = now()
+     where s.mailed_at is null and s.status in ('active', 'trialing') and s.paid_until > now()
+       and exists (select 1 from auth.users u where u.id = s.user_id and u.email_confirmed_at is not null and coalesce(u.email, '') <> '')
+    returning s.user_id, s.products)
+  insert into public.auto_mail (user_id, kind, products)
+  select b.user_id, 'pro', b.products from bought b;
+
   -- 70, not Resend's 100: the rest stays free for sign-in codes and the contact form
   v_left := 70 - (select coalesce(sum(l.recipients), 0) from public.admin_mail_log l where l.at > now() - interval '24 hours' and l.sent is distinct from false)
     - (select count(*) from public.auto_mail where taken_at > now() - interval '24 hours' and sent is distinct from false);
@@ -571,9 +653,9 @@ begin
   select * into v_user from auth.users u
    where u.id = v_mail.user_id and u.email_confirmed_at is not null and coalesce(u.email, '') <> '' and coalesce(u.banned_until <= now(), true);
   -- only plans still held
-  select jsonb_agg(jsonb_build_object('product', e.product, 'expiresAt', e.expires_at) order by e.product) into v_plans
-    from public.entitlements e
-   where e.user_id = v_mail.user_id and e.product = any (v_mail.products) and (e.expires_at is null or e.expires_at > now());
+  select jsonb_agg(jsonb_build_object('product', a.product, 'expiresAt', a.expires_at, 'renews', a.renews) order by a.product) into v_plans
+    from public.plan_access(v_mail.user_id) a
+   where a.product = any (v_mail.products);
   if v_user.id is null or (v_mail.kind = 'pro' and v_plans is null) then
     update public.auto_mail set sent = false where id = p_id;
     return null;
@@ -590,6 +672,90 @@ language sql security definer set search_path = '' as $$
          taken_at = case when p_sent or tries >= 3 then taken_at end
    where id = p_id and token_hash = sha256(convert_to(coalesce(p_token, ''), 'UTF8')) and taken_at is not null and sent is null and p_sent is not null
 $$;
+
+-- ---------- payment notices ----------
+-- The website's server passes on what Paddle sent, byte for byte. Anyone can call this, so nothing is
+-- believed until the signature matches the secret kept in Supabase Vault under the name
+-- paddle_webhook_secret. Returns: applied, stale, ignored, duplicate, unmatched, bad_signature or not_set_up.
+create or replace function public.paddle_event(p_signature text, p_body text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_secret text;
+  v_ts text := substring(coalesce(p_signature, '') from '(?:^|;)ts=([0-9]{1,12})(?:;|$)');
+  v_expected bytea;
+  v_event jsonb;
+  v_data jsonb;
+  v_id text;
+  v_type text;
+  v_at timestamptz;
+  v_sub text;
+  v_status text;
+  v_products text[];
+  v_user uuid;
+  v_change text;
+  v_old public.paid_subscriptions;
+  v_outcome text;
+begin
+  select decrypted_secret into v_secret from vault.decrypted_secrets where name = 'paddle_webhook_secret';
+  if coalesce(v_secret, '') = '' then return 'not_set_up'; end if;
+  if v_ts is null or p_body is null or length(p_body) > 100000 or length(p_signature) > 1000
+     or abs(extract(epoch from now()) - v_ts::bigint) > 300 then return 'bad_signature'; end if;
+  v_expected := sha256(convert_to(encode(extensions.hmac(v_ts || ':' || p_body, v_secret, 'sha256'), 'hex'), 'UTF8'));
+  -- more than one h1 is sent while a secret is being replaced
+  if not exists (select 1 from regexp_matches(p_signature, '(?:^|;)h1=([0-9a-f]{64})', 'g') m where sha256(convert_to(m[1], 'UTF8')) = v_expected) then
+    return 'bad_signature';
+  end if;
+
+  v_event := p_body::jsonb;
+  v_data := v_event -> 'data';
+  v_id := v_event ->> 'event_id';
+  v_type := v_event ->> 'event_type';
+  v_at := (v_event ->> 'occurred_at')::timestamptz;
+  -- one notice at a time, so two for the same subscription cannot cross
+  perform pg_advisory_xact_lock(hashtext('paddle_event'));
+  -- an unmatched notice is looked at again each time it is resent
+  if exists (select 1 from public.payment_events where event_id = v_id and outcome <> 'unmatched') then return 'duplicate'; end if;
+
+  if v_type not like 'subscription.%' then
+    v_outcome := 'ignored';
+  else
+    v_sub := v_data ->> 'id';
+    v_status := v_data ->> 'status';
+    select * into v_old from public.paid_subscriptions where id = v_sub;
+    select array_agg(distinct pp.product order by pp.product) into v_products
+      from jsonb_array_elements(case when jsonb_typeof(v_data -> 'items') = 'array' then v_data -> 'items' else '[]'::jsonb end) i
+      join public.payment_prices pp on pp.price_id = i -> 'price' ->> 'id';
+    -- who it is for is fixed by the first notice. Later ones cannot move it to another account.
+    if v_old.id is null then
+      select u.id into v_user from auth.users u where u.id::text = lower(v_data -> 'custom_data' ->> 'user_id');
+    else
+      v_user := v_old.user_id;
+    end if;
+    -- an ended subscription is applied even if its price is no longer listed
+    if v_status in ('canceled', 'paused') then v_products := coalesce(v_products, v_old.products); end if;
+
+    if v_old.id is not null and v_old.occurred_at >= v_at then
+      v_outcome := 'stale';
+    elsif v_sub is null or v_status is null or v_products is null or (v_old.id is null and v_user is null) then
+      v_outcome := 'unmatched';
+    else
+      v_change := v_data -> 'scheduled_change' ->> 'action';
+      insert into public.paid_subscriptions as s (id, user_id, products, status, paid_until, renews, occurred_at)
+      values (v_sub, v_user, v_products, v_status,
+        coalesce(case when v_change in ('cancel', 'pause') then (v_data -> 'scheduled_change' ->> 'effective_at')::timestamptz end,
+                 (v_data -> 'current_billing_period' ->> 'ends_at')::timestamptz),
+        v_status in ('active', 'trialing', 'past_due') and coalesce(v_change, '') not in ('cancel', 'pause'), v_at)
+      on conflict (id) do update set products = excluded.products, status = excluded.status, paid_until = excluded.paid_until,
+        renews = excluded.renews, occurred_at = excluded.occurred_at;
+      v_outcome := 'applied';
+    end if;
+  end if;
+
+  insert into public.payment_events (event_id, event_type, subscription_id, occurred_at, outcome)
+  values (v_id, v_type, v_sub, v_at, v_outcome)
+  on conflict (event_id) do update set outcome = excluded.outcome, received_at = now();
+  return v_outcome;
+end $$;
 
 -- ---------- email ----------
 -- Picks the recipients here, from real accounts, so the website can never send to an arbitrary address.
@@ -657,7 +823,7 @@ end $$;
 -- Everything starts closed, then only what a signed-in person may call is opened.
 revoke all on function
   public.admin_require(boolean, boolean), public.admin_note(uuid, text, uuid, text), public.admin_target(uuid),
-  public.admin_watch_record(text, text), public.auto_mail_queue(), public.auto_mail_take(bigint, text), public.auto_mail_done(bigint, text, boolean),
+  public.admin_watch_record(text, text), public.plan_access(uuid), public.paid_block_delete(), public.paddle_event(text, text), public.auto_mail_queue(), public.auto_mail_take(bigint, text), public.auto_mail_done(bigint, text, boolean),
   public.admin_status(), public.my_plans(), public.admin_overview(), public.admin_users(text, text, integer, uuid),
   public.admin_admins(), public.admin_groups(text, integer), public.admin_activity(integer),
   public.admin_plan_set(uuid, text[], timestamptz, text), public.admin_plan_remove(uuid, text), public.admin_papers_reset(uuid),
@@ -676,5 +842,7 @@ to authenticated;
 
 -- the website's server has no sign-in; the one-time code is what protects these two
 grant execute on function public.auto_mail_take(bigint, text), public.auto_mail_done(bigint, text, boolean) to anon;
+-- Paddle has no sign-in either; its signature is what protects this one
+grant execute on function public.paddle_event(text, text) to anon;
 
 notify pgrst, 'reload schema';

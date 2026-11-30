@@ -95,6 +95,7 @@ begin
   return sha256(p_email_key || convert_to(p_fingerprint, 'UTF8'));
 end $$;
 
+-- admin.sql replaces this one to include paid plans, so run admin.sql again after running this file.
 create or replace function public.paper_is_unlimited() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.paper_unlimited where user_id = auth.uid())
