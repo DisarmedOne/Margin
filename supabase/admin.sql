@@ -60,6 +60,8 @@ create table if not exists public.admin_drafts (
   reason text not null default '' check (char_length(reason) <= 300), -- why it was written
   status text not null default 'waiting' check (status in ('waiting', 'sent', 'discarded'))
 );
+-- shown to admins beside a draft, never sent
+alter table public.admin_drafts add column if not exists notes text not null default '' check (char_length(notes) <= 4000);
 alter table public.admin_mail_log add column if not exists draft_id bigint references public.admin_drafts (id) on delete set null;
 
 -- What watch.sql has noticed: app releases and changes to the privacy policy and terms.
@@ -185,7 +187,7 @@ begin
         select at, sender, subject, to_everyone as "toEveryone", recipients, sent
         from public.admin_mail_log order by at desc limit 20) l), '[]'::jsonb),
     'drafts', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'createdAt', d.created_at, 'sender', d.sender,
-          'subject', d.subject, 'text', d.body, 'reason', d.reason) order by d.id)
+          'subject', d.subject, 'text', d.body, 'reason', d.reason, 'notes', d.notes) order by d.id)
         from public.admin_drafts d where d.status = 'waiting'), '[]'::jsonb),
     'events', coalesce((select jsonb_agg(to_jsonb(x) order by x.id desc) from (
         select id, title, url, seen_at as "seenAt" from public.admin_events where not baseline order by id desc limit 10) x), '[]'::jsonb),
@@ -425,6 +427,8 @@ declare
   v_title text;
   v_url text;
   v_last text;
+  v_old text;
+  v_notes text := '';
 begin
   if v_kind = 'release' and v_name in ('margin', 'indent', 'fluent') then
     v_mark := substring(p_body from '^version: ([0-9]+[.][0-9]+[.][0-9]+)[[:space:]]');
@@ -445,13 +449,37 @@ begin
     on conflict (source) do update set checked_at = excluded.checked_at, ok = excluded.ok;
   if v_mark is null then return false; end if;
 
-  select mark into v_last from public.admin_events where source = p_source order by id desc limit 1;
+  select mark, content into v_last, v_old from public.admin_events where source = p_source order by id desc limit 1;
   if v_mark = v_last then return false; end if;
   -- a version seen before is not news again; a page changed back to older words is
   if v_kind = 'release' and exists (select 1 from public.admin_events where source = p_source and mark = v_mark) then return false; end if;
   insert into public.admin_events (source, mark, title, url, content, baseline)
   values (p_source, v_mark, v_title, v_url, v_text, v_last is null);
-  return v_last is not null;
+  if v_last is null then return false; end if;
+
+  -- A ready-made draft. Its [square brackets] have to be filled in or deleted before it can be sent.
+  if v_kind = 'release' then
+    insert into public.admin_drafts (sender, subject, body, reason) values ('updates@steelfable.com',
+      initcap(v_name) || ' ' || v_mark || ' is out',
+      E'Hi {name},\n\n' || initcap(v_name) || ' ' || v_mark || E' is ready.\n\nWhat changed:\n[One or two lines, or delete this part]\n\n'
+        || E'To update, restart the app, or use Check for updates in its settings.\n\nQuestions? Just reply to this email.',
+      v_title);
+  else
+    -- sentences that are in the new text but not in the old one, to help write the summary
+    select coalesce(left(string_agg('- ' || s, E'\n' order by n), 3900), '') into v_notes
+      from unnest(string_to_array(regexp_replace(v_text, '([.!?]) ', E'\\1\n', 'g'), E'\n')) with ordinality as x(s, n)
+     where strpos(v_old, s) = 0;
+    insert into public.admin_drafts (sender, subject, body, reason, notes) values (
+      case v_name when 'privacy' then 'privacy@steelfable.com' else 'hello@steelfable.com' end,
+      case v_name when 'privacy' then 'We updated our privacy policy' else 'We updated our terms' end,
+      E'Hi {name},\n\nWe updated the Steelfable ' || case v_name when 'privacy' then 'privacy policy' else 'terms' end
+        || case v_name when 'terms' then '. The new terms apply from [date]' else '' end
+        || E'. Here is what changed:\n\n[Each change in one or two plain lines]\n\nRead it in full: ' || v_url || E'\n\nQuestions? Just reply to this email.',
+      v_title,
+      case when v_notes = '' then 'No new sentences, so text was probably only removed. Check the page.'
+           else E'New or reworded since the last check (removed text is not listed):\n' || v_notes end);
+  end if;
+  return true;
 end $$;
 
 -- ---------- email ----------

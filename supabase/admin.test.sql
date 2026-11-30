@@ -155,6 +155,7 @@ begin
   assert public.admin_mail_start('a', 'b', amy) ->> 'error' = 'limit', 'daily limit';
 
   -- Noticing changes: the first sighting is the starting point, and each change is recorded once
+  delete from public.admin_drafts;
   delete from public.admin_events; -- undone with everything else
   delete from public.admin_watch_state;
   assert not public.admin_watch_record('release:margin', E'version: 1.0.0\nfiles:\n'), 'first sighting is not news';
@@ -173,6 +174,15 @@ begin
   r := public.admin_overview();
   assert jsonb_array_length(r -> 'events') = 3 and r -> 'events' -> 2 ->> 'title' = 'Margin 1.1.0 released', 'news only';
   assert r -> 'watch' -> 'failing' = '["page:terms", "release:margin"]'::jsonb, 'failing sources listed';
+
+  -- Each piece of news left one draft with blanks to fill in; starting points left none
+  assert jsonb_array_length(r -> 'drafts') = 3, 'one draft per news';
+  assert r -> 'drafts' -> 0 ->> 'subject' = 'Margin 1.1.0 is out' and r -> 'drafts' -> 0 ->> 'text' like '%[One or two lines%', 'release draft';
+  assert r -> 'drafts' -> 1 ->> 'sender' = 'hello@steelfable.com' and r -> 'drafts' -> 1 ->> 'text' like '%apply from [date]%', 'terms draft';
+  delete from public.admin_drafts;
+  perform public.admin_watch_record('page:privacy', '<main>' || repeat('We keep your address. ', 12) || '</main>');
+  perform public.admin_watch_record('page:privacy', '<main>' || repeat('We keep your address. ', 12) || 'We now ask your first name.</main>');
+  assert (select notes like E'%not listed):\n- We now ask your first name.' from public.admin_drafts), 'notes list only what is new';
 
   -- The record: what happened is there, with no address stored in it
   r := public.admin_activity();
