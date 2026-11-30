@@ -212,17 +212,7 @@ h1, h2, h3 { margin: 0; color: var(--ink); font-family: var(--serif); font-weigh
 .select option { background: var(--surface); color: var(--ink); }
 .link.quiet { color: var(--ink-3); font-size: var(--t-small); }
 .link.quiet:hover { color: var(--ink); }
-.link[aria-disabled='true'] { opacity: 0.45; cursor: default; text-decoration-color: var(--rule); }
-.link.quiet[aria-disabled='true']:hover { color: var(--ink-3); }
-.btn[aria-disabled='true'] { opacity: 0.45; cursor: default; }
-.agecheck.missing, .agecheck.missing span { color: var(--bad); }
-.agecheck.missing input { outline: 2px solid var(--bad); outline-offset: 2px; }
-.agecheck.shake { animation: shake 420ms ease; }
-@keyframes shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
-:root.reduce-motion .agecheck.shake { animation: none; }
 .error-text:empty { display: none; }
-.agecheck { display: flex; align-items: center; gap: var(--s2); font-size: 14px; color: var(--ink); cursor: pointer; }
-.agecheck input { width: 16px; height: 16px; margin: 0; accent-color: var(--ink); }
 .hint { font-size: var(--t-small); color: var(--ink-3); }
 .error-text { font-size: var(--t-small); color: var(--bad); }
 
