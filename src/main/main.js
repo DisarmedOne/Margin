@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
 const store = require('./store');
 const ai = require('./ai');
+const remote = require('./ai-remote');
 const srs = require('./srs');
 const updater = require('./updater');
 const account = require('./account');
@@ -75,59 +76,6 @@ const findPaper = (id) => {
   if (!p) throw new ai.MarginError('NOT_FOUND', 'That paper is no longer in your library.');
   return p;
 };
-
-// ---------- API keys ----------
-// One encrypted key per provider; settings.provider picks which one Margin uses.
-const CONSOLES = {
-  anthropic: 'https://console.anthropic.com/settings/keys',
-  gemini: 'https://aistudio.google.com/apikey',
-  openai: 'https://platform.openai.com/api-keys',
-};
-
-function readKey(provider = S().settings.provider) {
-  const k = S().settings.keys[provider];
-  if (!k) return null;
-  try {
-    return safeStorage.decryptString(Buffer.from(k, 'base64'));
-  } catch {
-    return null;
-  }
-}
-
-async function setKey(provider, key) {
-  key = String(key || '').trim().replace(/^["']|["']$/g, '');
-  provider = ai.detectProvider(key) ?? provider;
-  const meta = ai.PROVIDERS[provider];
-  if (!meta) throw new ai.MarginError('FORMAT', 'Unknown provider.');
-  if (!meta.keyPattern.test(key)) {
-    throw new ai.MarginError('FORMAT', 'That does not look like a {name} key. ' + meta.keyHint, { name: meta.label });
-  }
-  await ai.verifyKey(provider, key);
-  S().settings.keys[provider] = safeStorage.encryptString(key).toString('base64');
-  S().settings.provider = provider;
-  ai.configure(provider, key);
-  await store.save();
-  return keyStatus();
-}
-
-async function useProvider(provider) {
-  const key = readKey(provider);
-  if (!key) throw new ai.MarginError('NO_KEY', 'Add a {name} key first.', { name: ai.PROVIDERS[provider].label });
-  S().settings.provider = provider;
-  ai.configure(provider, key);
-  await store.save();
-  return keyStatus();
-}
-
-function keyStatus() {
-  const provider = S().settings.provider;
-  const k = readKey(provider);
-  const saved = Object.fromEntries(Object.keys(ai.PROVIDERS).map((p) => [p, !!readKey(p)]));
-  return { provider, set: !!k, last4: k ? k.slice(-4) : null, saved };
-}
-
-const providerList = () =>
-  Object.fromEntries(Object.entries(ai.PROVIDERS).map(([id, p]) => [id, { label: p.label, model: p.model, modelName: p.modelName }]));
 
 // ---------- Papers ----------
 async function loadDoc(paper) {
@@ -214,7 +162,7 @@ async function runOutline(paper) {
     if (!paper.outline) {
       if (paper.fingerprint) await reserve(paper.fingerprint);
       const doc = await loadDoc(paper);
-      paper.outline = await timed('outline', () => ai.outline(doc));
+      paper.outline = await timed('outline', () => remote.outline(doc));
     }
     // The place is taken only now, so a paper that could not be read costs none.
     if (paper.fingerprint) await limiter().claim(paper.fingerprint);
@@ -237,7 +185,7 @@ async function runOutline(paper) {
 // One line per AI call in data/margin.log, so slow or failing calls can be diagnosed later.
 async function timed(what, fn) {
   const t = Date.now();
-  const line = (result) => `${new Date().toISOString()} ${S().settings.provider} ${what} ${((Date.now() - t) / 1000).toFixed(1)}s ${result}\n`;
+  const line = (result) => `${new Date().toISOString()} ${what} ${((Date.now() - t) / 1000).toFixed(1)}s ${result}\n`;
   try {
     const out = await fn();
     fs.appendFile(path.join(store.root(), 'margin.log'), line('ok')).catch(() => {});
@@ -264,7 +212,7 @@ function getLevel(paperId, index) {
   const key = `${paperId}:${index}`;
   if (!inflight.has(key)) {
     const job = timed(`level ${index + 1}`, async () => {
-      const lv = await ai.level(await loadDoc(paper), paper.outline, index);
+      const lv = await remote.level(await loadDoc(paper), paper.outline, index);
       paper.levels[index] = lv;
       await store.save();
       return lv;
@@ -746,10 +694,8 @@ function registerIpc() {
   };
   handle('boot', () => ({
     settings: publicSettings(),
-    key: keyStatus(),
     profile: profileView(),
     papers: S().papers.map(publicPaper),
-    providers: providerList(),
     languages: ai.LANGUAGES,
     version: app.getVersion(),
     account: publicAccount(),
@@ -795,8 +741,6 @@ function registerIpc() {
     reportSoon();
     return { profile: profileView(), isBest };
   });
-  handle('key:set', setKey);
-  handle('provider:use', useProvider);
   handle('settings:set', async (patch) => {
     const allowed = {
       sound: 'boolean', motion: 'string', theme: 'string', language: 'string', dailyGoal: 'number',
@@ -805,11 +749,9 @@ function registerIpc() {
     };
     for (const [k, v] of Object.entries(patch)) if (typeof v === allowed[k]) S().settings[k] = v;
     if ('motion' in patch) S().settings.motionChosen = true;
-    ai.setLevelLength(S().settings.levelLength);
     if (![10, 30, 50].includes(S().settings.reviewSize)) S().settings.reviewSize = 30;
     if (!ai.LANGUAGES[S().settings.language]) S().settings.language = 'en';
     S().settings.dailyGoal = Math.min(500, Math.max(10, Math.round(S().settings.dailyGoal) || 60));
-    ai.setLanguage(S().settings.language);
     await store.save();
     paintTitleBar();
     return publicSettings();
@@ -849,12 +791,11 @@ function registerIpc() {
   handle('teach:grade', async (id, index, prompt, answer) => {
     const paper = findPaper(id);
     const lv = paper.levels[index];
-    return ai.grade({ chapter: paper.outline.chapters[index], keyPoints: lv.teachBack.keyPoints, prompt, answer: String(answer).slice(0, 4000) });
+    return remote.grade({ chapter: paper.outline.chapters[index], keyPoints: lv.teachBack.keyPoints, prompt, answer: String(answer).slice(0, 4000) });
   });
   handle('review:due', dueCards);
   handle('review:rate', rateCard);
   handle('profile:get', profileView);
-  handle('open:console', (provider) => CONSOLES[provider] && shell.openExternal(CONSOLES[provider]));
   handle('open:data', () => shell.openPath(store.root()));
   const group = (channel, name) => handle(channel, (...args) => groupResult(groupsApi[name](...args)));
   group('groups:list', 'list');
@@ -891,23 +832,9 @@ app.whenReady().then(async () => {
   await store.load();
   await countLibrary();
   const st = S().settings;
-  if (st.apiKey) {
-    // 1.0.0 stored a single Anthropic key.
-    st.keys.anthropic ??= st.apiKey;
-    delete st.apiKey;
-    await store.save();
-  }
-  if (!ai.PROVIDERS[st.provider]) st.provider = 'anthropic';
-  ai.configure(st.provider, readKey());
-  ai.setLanguage(st.language);
-  ai.setLevelLength(st.levelLength);
+  remote.setOptions(() => ({ language: S().settings.language, length: S().settings.levelLength }));
   // Up to 1.3.0 motion followed Windows, which turns every animation off on PCs with animation effects disabled.
   if (st.motion === 'system' && !st.motionChosen) st.motion = 'full';
-  // One line per Gemini request in margin.log: real token counts and what they cost.
-  ai.onUsage((u) => {
-    const line = `${new Date().toISOString()} gemini usage input=${u.input} cached=${u.cached} answer=${u.answer} thinking=${u.thinking} cost=$${u.dollars.toFixed(4)}\n`;
-    fs.appendFile(path.join(store.root(), 'margin.log'), line).catch(() => {});
-  });
   registerIpc();
   const askSale = () => paywall.refresh(S(), () => store.save());
   askSale();

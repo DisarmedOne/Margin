@@ -52,7 +52,7 @@ function client(getToken) {
 const FREE_PAPERS = 3; // the same number as paper_max() in supabase/papers.sql
 
 // This computer's count, in the list `used()` returns.
-// shortcut: deleting Margin's data resets it; a shared AI key must require an account and count on the server.
+// shortcut: deleting Margin's data resets it, so the AI server (server/handler.js) caps calls per day; that cap guards the spend.
 function local(used, save, max = FREE_PAPERS) {
   const refuse = () => new MarginError('LIMIT', 'You have used all {max} papers. Papers you already added still work.', { max });
   return {

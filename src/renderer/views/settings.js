@@ -1,4 +1,4 @@
-import { h, api, toast, iconEl, PROVIDER_COPY } from '../ui.js';
+import { h, api, toast, iconEl } from '../ui.js';
 import { t } from '../i18n.js';
 import { planCard } from '../plan.js';
 
@@ -28,83 +28,6 @@ export default function settings(root, S, ctx) {
       { role: 'group' },
       options.map(([value, label]) => h('button', { 'aria-pressed': String(S.settings[key] === value), onclick: () => save({ [key]: value }) }, label)),
     );
-
-  // Provider switch: a provider with a saved key switches at once; one without opens the key form.
-  function providerBlock() {
-    const wrap = h('div.stack', { style: '--gap: var(--s3)' });
-    const seg = h(
-      'div.seg',
-      { role: 'group' },
-      Object.keys(S.providers).map((id) =>
-        h(
-          'button',
-          {
-            'aria-pressed': String(S.key.provider === id),
-            onclick: async () => {
-              if (id === S.key.provider) return;
-              if (!S.key.saved[id]) return openForm(id);
-              try {
-                S.key = await api(window.margin.useProvider(id));
-                toast(t('Now using {model}.', { model: S.providers[id].modelName }));
-                draw();
-              } catch (e) {
-                toast(e.message);
-              }
-            },
-          },
-          S.providers[id].label,
-          S.key.saved[id] ? null : h('span.muted', {}, ` · ${t('no key')}`),
-        ),
-      ),
-    );
-    const status = h(
-      'p.small',
-      {},
-      S.key.set ? t('Using {model}. Key ends in …{last4}.', { model: S.providers[S.key.provider].modelName, last4: S.key.last4 }) : t('No key saved for this provider.'),
-    );
-    const change = h('button.btn.sm.secondary', { onclick: () => openForm(S.key.provider) }, S.key.set ? t('Replace key') : t('Add key'));
-    wrap.append(seg, status, h('div', {}, change));
-
-    function openForm(id) {
-      const copy = PROVIDER_COPY[id];
-      wrap.querySelector('form')?.remove();
-      change.remove();
-      const saveLabel = t('Save {provider} key', { provider: S.providers[id].label });
-      const input = h('input.input', { type: 'password', placeholder: copy.placeholder, autocomplete: 'off', 'aria-label': t(copy.keyLabel) });
-      const err = h('p.error-text', { role: 'alert' });
-      const btn = h('button.btn.sm', { type: 'submit' }, saveLabel);
-      wrap.append(
-        h(
-          'form.field',
-          {
-            onsubmit: async (e) => {
-              e.preventDefault();
-              btn.disabled = true;
-              btn.textContent = t('Checking…');
-              err.textContent = '';
-              try {
-                S.key = await api(window.margin.setKey(id, input.value));
-                toast(t('Key saved. Now using {model}.', { model: S.providers[S.key.provider].modelName }));
-                draw();
-              } catch (x) {
-                err.textContent = x.message;
-                btn.disabled = false;
-                btn.textContent = saveLabel;
-              }
-            },
-          },
-          h('label.label', {}, t(copy.keyLabel)),
-          input,
-          h('button.link.quiet', { type: 'button', style: 'justify-self: start', onclick: () => window.margin.openConsole(id) }, t(copy.console)),
-          h('p.hint', {}, t(copy.note)),
-          err,
-          h('div.row', {}, btn, h('button.btn.sm.ghost', { type: 'button', onclick: draw }, t('Cancel'))),
-        ),
-      );
-      input.focus();
-    }
-    return wrap;
-  }
 
   // Deleting can't be undone, so it takes a second, clearly worded click.
   function deleteConfirm() {
@@ -336,16 +259,15 @@ export default function settings(root, S, ctx) {
   ];
 
   const aiRows = () => [
-        row(t('AI provider'), t('Which service writes your levels. Each key is stored encrypted on this computer. Levels already written stay as they are.'), providerBlock()),
         row(
           t('Your data'),
-          t('Papers, levels and progress live in a folder on this computer. To write and grade lessons, your paper and written explanations are sent to your AI provider.'),
+          t('Papers, levels and progress live in a folder on this computer. To write and grade lessons, your paper and written explanations are sent through Steelfable’s server to Anthropic, which makes the Claude AI.'),
           h('div', {}, h('button.btn.sm.secondary', { onclick: () => window.margin.openData() }, iconEl('folder'), t('Open data folder'))),
         ),
         row(
           t('Model'),
           t('New levels are written by this model.'),
-          h('p.num.small', { style: 'color: var(--ink)' }, `${S.providers[S.key.provider].modelName} · ${S.providers[S.key.provider].model}`),
+          h('p.num.small', { style: 'color: var(--ink)' }, 'Claude Haiku 5.5'),
         ),
         row(
           t('Prepare levels ahead'),

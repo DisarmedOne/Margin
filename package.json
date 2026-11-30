@@ -1,13 +1,13 @@
 {
     "name": "margin",
     "productName": "Margin",
-    "version": "1.15.0",
+    "version": "1.16.0",
     "description": "Turn any paper into short, game-like study levels.",
     "main": "src/main/main.js",
     "private": true,
     "scripts": {
         "start": "electron .",
-        "test": "node --test src/main/",
+        "test": "node --test src/main/ server/",
         "icon": "electron build/make-icon.js",
         "dist": "electron-builder --win dir --publish never && powershell -NoProfile -ExecutionPolicy Bypass -File build/make-installer.ps1"
     },

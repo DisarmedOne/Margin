@@ -1,0 +1,157 @@
+// Margin's AI server. It holds the Anthropic key and does exactly three jobs: plan a paper, write a
+// level, grade an explanation. It is open to everyone (no account needed), so it is never a free
+// pass-through to Claude: the prompts live here, every field is checked, and calls are capped per day.
+const ai = require('../src/main/ai');
+
+const MAX_BODY = 12 * 1024 * 1024;
+// Above 100,000 input tokens Haiku 5.5 costs five times more. This leaves room for the prompt.
+const MAX_DOC_TOKENS = 95_000;
+const IMAGES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+const MAX_PARTS = 10;
+
+const bad = () => new ai.MarginError('BAD_REQUEST', '{name} could not process this document.', { name: 'Claude' });
+const tooBig = () => new ai.MarginError('TOO_BIG', 'This document is too long for one pass. Try a shorter file or split it.');
+
+const str = (v, max) => {
+  if (typeof v !== 'string' || v.length > max) throw bad();
+  return v;
+};
+const list = (v, max, each) => {
+  if (!Array.isArray(v) || v.length > max) throw bad();
+  return v.map(each);
+};
+
+// Everything is rebuilt field by field, so nothing unexpected reaches Claude.
+function part(p) {
+  if (!['text', 'pdf', 'image'].includes(p?.kind)) throw bad();
+  const out = { kind: p.kind, data: str(p.data, MAX_BODY) };
+  if (!out.data) throw bad();
+  if (p.kind === 'image') {
+    if (!IMAGES.includes(p.mime)) throw bad();
+    out.mime = p.mime;
+  }
+  if (p.name) out.name = str(p.name, 300);
+  return out;
+}
+
+function cleanDoc(d) {
+  let doc;
+  if (d?.kind === 'set') {
+    doc = { kind: 'set', parts: list(d.parts, MAX_PARTS, part) };
+    if (!doc.parts.length) throw bad();
+  } else doc = part(d);
+  if (['exam', 'understand', 'refresh'].includes(d.goal)) doc.goal = d.goal;
+  if (d.note) doc.note = str(d.note, 300);
+  return doc;
+}
+
+const cleanChapter = (c) => ({ title: str(c?.title, 300), summary: str(c.summary, 1500), concepts: list(c.concepts ?? [], 12, (x) => str(x, 200)) });
+
+// Returns the job to run. It throws before anything is counted or paid for.
+function plan(path, body) {
+  if (path === '/v1/outline') {
+    const doc = cleanDoc(body.doc);
+    return { doc, run: () => ai.outline(doc) };
+  }
+  if (path === '/v1/level') {
+    const doc = cleanDoc(body.doc);
+    const outline = { chapters: list(body.outline?.chapters, 8, cleanChapter) };
+    const index = body.index;
+    if (!Number.isInteger(index) || !outline.chapters[index]) throw bad();
+    return { doc, run: () => ai.level(doc, outline, index) };
+  }
+  if (path === '/v1/grade') {
+    const job = {
+      chapter: { title: str(body.chapter?.title, 300), summary: str(body.chapter.summary, 1500) },
+      keyPoints: list(body.keyPoints, 10, (x) => str(x, 500)),
+      prompt: str(body.prompt, 2000),
+      answer: str(body.answer, 4000),
+    };
+    return { run: () => ai.grade(job) };
+  }
+  return null;
+}
+
+// One day's counters. `storage` is the Durable Object's, which runs one request at a time,
+// so two calls can never take the same last slot.
+async function take(storage, who, caps, day) {
+  if ((await storage.get('day')) !== day) {
+    await storage.deleteAll();
+    await storage.put('day', day);
+  }
+  const total = (await storage.get('total')) ?? 0;
+  const mine = (await storage.get(who)) ?? 0;
+  if (total >= caps.day || mine >= caps.visitor) return false;
+  await storage.put('total', total + 1);
+  await storage.put(who, mine + 1);
+  return true;
+}
+
+// The visitor's network, scrambled. An IPv6 home gets many addresses, so only its first half counts.
+// shortcut: a plain hash can be reversed by trying every address; it is kept for one day only.
+async function visitor(request, day) {
+  const ip = request.headers.get('cf-connecting-ip') ?? 'local';
+  const network = ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${day}|${network}`));
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Read in pieces, so a body without a length header cannot fill the memory.
+async function readBody(request) {
+  if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY) throw tooBig();
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request.body ?? []) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw tooBig();
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(await new Blob(chunks).text());
+  } catch {
+    throw bad();
+  }
+}
+
+// What the learner is told. Problems with our key, credit or setup stay on the server.
+const UNAVAILABLE = 'Margin’s AI is not available right now. Try again later.';
+function publicError(e) {
+  const f = ai.friendly(e);
+  if (['REFUSAL', 'INCOMPLETE', 'TOO_BIG', 'BAD_REQUEST', 'LIMIT'].includes(f.code)) return { code: f.code, tkey: f.tkey, vars: f.vars };
+  if (f.code === 'RATE') return { code: 'RATE', tkey: 'Margin’s AI is busy. Wait a minute, then try again.' };
+  return { code: 'SERVER', tkey: UNAVAILABLE };
+}
+const STATUS = { LIMIT: 429, RATE: 429, TOO_BIG: 413, BAD_REQUEST: 400, REFUSAL: 422, INCOMPLETE: 502 };
+
+const reply = (status, body) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+
+// `limit(who)` resolves to true when today still has room for this visitor.
+async function handle(request, env, limit) {
+  const { pathname } = new URL(request.url);
+  if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
+  // Web pages may not use this: browsers always send Origin, and the desktop app never does.
+  if (request.headers.get('origin')) return new Response(null, { status: 403 });
+  try {
+    if (!env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set');
+    const body = await readBody(request);
+    const job = plan(pathname, body ?? {});
+    if (!job) return new Response(null, { status: 404 });
+    if (!(await limit(await visitor(request, new Date().toISOString().slice(0, 10))))) {
+      throw new ai.MarginError('LIMIT', 'Margin’s AI has reached its limit for today. Try again tomorrow.');
+    }
+    ai.configure('anthropic', env.ANTHROPIC_API_KEY);
+    if (job.doc && (await ai.countTokens(job.doc)) > MAX_DOC_TOKENS) throw tooBig();
+    // Set and used with no pause in between: ai.js reads both before its first await,
+    // so one learner's choices cannot leak into another's request.
+    ai.setLanguage(ai.LANGUAGES[body.language] ? body.language : 'en');
+    ai.setLevelLength(body.length);
+    return reply(200, { result: await job.run() });
+  } catch (e) {
+    const error = publicError(e);
+    // The log keeps the reason, never the paper or the answer.
+    if (error.code === 'SERVER') console.error(pathname, e?.status ?? '', e?.message);
+    return reply(STATUS[error.code] ?? 503, { error });
+  }
+}
+
+module.exports = { handle, take, MAX_BODY, MAX_DOC_TOKENS };

@@ -1,0 +1,18 @@
+// Margin's AI server. Deploy from this folder with: npx wrangler deploy
+// The Anthropic key is a secret, never written here: npx wrangler secret put ANTHROPIC_API_KEY
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "margin-ai",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "routes": [{ "pattern": "ai.steelfable.com", "custom_domain": true }],
+  "durable_objects": { "bindings": [{ "name": "LIMITS", "class_name": "Limits" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Limits"] }],
+  // Calls per day (UTC). A paper read to the end is about 15 calls; one call costs at most about
+  // 2 US cents, so 200 a day can never spend more than about $3.50 a day.
+  // A whole school can share one visitor address, so that cap is not tight.
+  "vars": { "CALLS_PER_VISITOR": "60", "CALLS_PER_DAY": "200" },
+  "observability": { "enabled": true }
+}

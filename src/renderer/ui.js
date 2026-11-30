@@ -1,33 +1,8 @@
 // Small DOM, text, icon and sound helpers shared by every view.
 import { t, tn, getLang } from './i18n.js';
 
-// Copy shown when entering or managing a key for each provider.
-export const PROVIDER_COPY = {
-  anthropic: {
-    option: 'Anthropic (Claude)',
-    keyLabel: 'Anthropic API key',
-    placeholder: 'sk-ant-api03-…',
-    console: 'Get a key from the Anthropic Console',
-    note: 'Margin uses Claude Opus 5.5. Your Anthropic account is charged for what Margin sends and receives.',
-  },
-  gemini: {
-    option: 'Google Gemini',
-    keyLabel: 'Gemini API key',
-    placeholder: 'AIza…',
-    console: 'Get a key from Google AI Studio',
-    note: 'Margin uses Gemini 3.5 Flash-Lite. Google may charge you. In the EEA, Switzerland and the UK, Google’s terms require its paid service for apps like this. You must be 18 or over.',
-  },
-  openai: {
-    option: 'OpenAI',
-    keyLabel: 'OpenAI API key',
-    placeholder: 'sk-proj-…',
-    console: 'Get a key from the OpenAI dashboard',
-    note: 'Margin uses GPT-6.2 Sol. Your OpenAI account is charged for what Margin sends and receives.',
-  },
-};
-
-// Short name of the model family writing levels, for status copy ("Gemini is reading it").
-export const aiName = (S) => ({ anthropic: 'Claude', gemini: 'Gemini', openai: 'GPT' })[S.key?.provider] ?? t('The AI');
+// The model that writes the levels, for status copy ("Claude is reading it").
+export const aiName = () => 'Claude';
 
 export function h(tag, attrs = {}, ...children) {
   const [name, ...classes] = tag.split('.');

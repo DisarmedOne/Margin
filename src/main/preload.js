@@ -4,8 +4,6 @@ const call = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
 
 contextBridge.exposeInMainWorld('margin', {
   boot: () => call('boot'),
-  setKey: (provider, key) => call('key:set', provider, key),
-  useProvider: (provider) => call('provider:use', provider),
   setSettings: (patch) => call('settings:set', patch),
   skipSignIn: () => call('account:skip'),
   sendCode: (email) => call('account:send', email),
@@ -61,7 +59,6 @@ contextBridge.exposeInMainWorld('margin', {
   },
   finishLightning: (score) => call('review:lightning', score),
   profile: () => call('profile:get'),
-  openConsole: (provider) => call('open:console', provider),
   openData: () => call('open:data'),
   openPrivacy: () => call('open:privacy'),
   openPricing: () => call('open:pricing'),

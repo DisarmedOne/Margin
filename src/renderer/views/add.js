@@ -181,7 +181,7 @@ export default function add(root, S, ctx) {
       h(
         'p.small',
         {},
-        t('What is read from these files, including pictures, is sent to {ai}. Leave out names, grades and anything private. Larger sets cost more of your AI credit.', { ai: aiName(S) }),
+        t('What is read from these files, including pictures, is sent to {ai}. Leave out names, grades and anything private.', { ai: aiName(S) }),
       ),
       draft.error ? h('p.error-text', { role: 'alert' }, draft.error) : null,
       nav(

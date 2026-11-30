@@ -5,7 +5,6 @@ import { askName } from './name-step.js';
 import { makeTopbar } from './topbar.js';
 import { h, iconEl, api, toast, setSound, plain, sound } from './ui.js';
 import { t, tn, setLang } from './i18n.js';
-import welcome from './views/welcome.js';
 import library from './views/library.js';
 import paper from './views/paper.js';
 import level from './views/level.js';
@@ -20,10 +19,10 @@ import { timer } from './focus.js';
 import groups from './views/groups.js';
 import cards from './views/cards.js';
 
-const views = { add, practice, welcome, library, paper, level, review, progress, settings, exams, signin, groups, cards };
-const FOCUS = new Set(['signin', 'welcome', 'level']);
+const views = { add, practice, library, paper, level, review, progress, settings, exams, signin, groups, cards };
+const FOCUS = new Set(['signin', 'level']);
 
-const S = { settings: null, key: null, profile: null, papers: [], providers: {}, languages: {}, route: { name: 'library' } };
+const S = { settings: null, profile: null, papers: [], languages: {}, route: { name: 'library' } };
 let cleanup = null;
 
 const todayXp = (p) => p?.daily?.[p.today] || 0;
@@ -46,7 +45,7 @@ const ctx = {
   },
   // The first screen once signed in, or after "Not now".
   enter() {
-    ctx.go({ name: S.key.set ? 'library' : 'welcome' });
+    ctx.go({ name: 'library' });
   },
   async refreshProfile() {
     S.profile = await api(window.margin.profile());
@@ -261,7 +260,7 @@ function renderSidebar() {
 
 function wireDragDrop() {
   let depth = 0;
-  const allowed = () => S.key?.set && !FOCUS.has(S.route.name);
+  const allowed = () => !FOCUS.has(S.route.name);
   window.addEventListener('dragenter', (e) => {
     e.preventDefault();
     if (!allowed()) return;

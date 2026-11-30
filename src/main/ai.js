@@ -7,7 +7,7 @@ const { z } = require('zod');
 const Anthropic = sdk.default ?? sdk;
 
 const PROVIDERS = {
-  anthropic: { label: 'Anthropic', model: 'claude-opus-5-5', modelName: 'Claude Opus 5.5', keyPattern: /^sk-ant-[\w-]{20,}$/, keyHint: 'It should start with sk-ant-.' },
+  anthropic: { label: 'Anthropic', model: 'claude-haiku-5-5', modelName: 'Claude Haiku 5.5', keyPattern: /^sk-ant-[\w-]{20,}$/, keyHint: 'It should start with sk-ant-.' },
   gemini: { label: 'Google Gemini', model: 'gemini-3.5-flash-lite', modelName: 'Gemini 3.5 Flash-Lite', keyPattern: /^[\w.-]{30,}$/, keyHint: 'Copy it from Google AI Studio.' },
   openai: { label: 'OpenAI', model: 'gpt-6.2-sol', modelName: 'GPT-6.2 Sol', keyPattern: /^sk-[\w-]{20,}$/, keyHint: 'It should start with sk-.' },
 };
@@ -193,6 +193,11 @@ const SYSTEM = `You are the learning designer inside Margin, a desktop app that 
 
 Rules for everything you write:
 - Ground every statement in the attached document. Never invent findings, numbers, names, or citations.
+- Accuracy matters more than making a question interesting. Keep the document's level of certainty: may, suggests, is linked to or is debated never becomes a fact, and a link is not a cause.
+- Add no reason, cause, consequence or comparison that the document does not state, including inside question scenarios and explanations. Say something is unknown, debated or still being studied only where the document says that about that exact thing.
+- Ask only questions the document answers, including the opening question. Exactly one option is correct (for "spot", exactly one is unsupported), and no two options mean the same.
+- Every question is one plain sentence or short scenario that makes sense on first reading. A fill-in-the-blank sentence reads naturally with the right answer in it, and all its options fit the grammar.
+- Before you finish, check each statement, correct answer and explanation against the document, and rewrite any that go further than it does.
 - Write for a smart non-specialist: plain words, short sentences, concrete examples taken from the paper.
 - Write math in plain Unicode (x², √n, ≤, Σ, α), never LaTeX.
 - Never use emoji or exclamation marks.
@@ -283,8 +288,6 @@ async function ask({ doc, task, schema, effort = 'medium' }) {
   const res = await active.client.beta.messages.parse({
     model: PROVIDERS.anthropic.model,
     max_tokens: 16000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
     system: SYSTEM,
     messages: [{ role: 'user', content }],
     output_config: { effort, format: betaZodOutputFormat(schema) },
@@ -296,6 +299,12 @@ async function ask({ doc, task, schema, effort = 'medium' }) {
     throw new MarginError('INCOMPLETE', 'The response came back incomplete. Try again.');
   }
   return res.parsed_output;
+}
+
+// How many input tokens the paper itself takes. Counting is free.
+async function countTokens(doc) {
+  const r = await active.client.messages.countTokens({ model: PROVIDERS.anthropic.model, system: SYSTEM, messages: [{ role: 'user', content: claudeBlocks(doc) }] });
+  return r.input_tokens;
 }
 
 async function outline(doc) {
@@ -340,7 +349,7 @@ Chapter goal: ${ch.summary}
 Key concepts: ${ch.concepts.join(', ')}
 Stay inside this chapter's material. Earlier chapters may be referenced as known.
 
-hook: a question asked BEFORE the learner reads anything. It should be intriguing and guessable, where the intuitive answer is often wrong. 4 options. reveal: 1 to 2 sentences giving the answer and why it is surprising.
+hook: a question asked BEFORE the learner reads anything, about one specific fact the document states outright for this chapter, such as a number, a term or what happens. The learner should be able to guess it. The correct option repeats that fact as the document says it, and the other three are clearly different from it. Do not ask for the best, main, single or most likely cause or fix unless the document names one. 4 options. reveal: 1 to 2 sentences giving that fact. It must agree with the correct option.
 
 explainer: 3 to 5 short passages that build the idea step by step. heading at most 7 words. body 40 to 90 words, using a concrete example or number from the paper where one exists.
 
@@ -434,7 +443,7 @@ function friendly(e) {
     return err('AUTH', '{name} rejected the API key. Check that you copied the whole key, with no spaces.', { name: 'Anthropic' });
   }
   if (e instanceof Anthropic.PermissionDeniedError) {
-    return err('AUTH', 'This API key does not have access to Claude Opus 5.5.');
+    return err('AUTH', '{name} rejected the API key. Check that you copied the whole key, with no spaces.', { name: 'Anthropic' });
   }
   if (e instanceof Anthropic.RateLimitError) {
     return err('RATE', '{name} is rate-limiting this key. Wait a minute, then try again.', { name: 'Anthropic' });
@@ -457,4 +466,4 @@ function friendly(e) {
   return e?.message ? { code: 'UNKNOWN', message: e.message } : err('UNKNOWN', 'Something went wrong.');
 }
 
-module.exports = { geminiParts, openaiParts, claudeBlocks, briefing, geminiUsage, onUsage, configure, setLanguage, setLevelLength, LANGUAGES, verifyKey, detectProvider, outline, level, grade, friendly, MarginError, PROVIDERS };
+module.exports = { geminiParts, openaiParts, claudeBlocks, briefing, geminiUsage, onUsage, configure, setLanguage, setLevelLength, LANGUAGES, verifyKey, detectProvider, countTokens, outline, level, grade, friendly, MarginError, PROVIDERS };

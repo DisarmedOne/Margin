@@ -1,7 +1,7 @@
 import { h, api, toast } from '../ui.js';
 import { t, getLang } from '../i18n.js';
 import { NATIVE } from './settings.js';
-import { specimens } from './welcome.js';
+import { specimens } from './specimens.js';
 
 // The address a code was sent to. Kept here so redrawing the screen doesn't lose the code step.
 let codeSentTo = null;
@@ -212,7 +212,7 @@ export default function signin(root, S, ctx) {
         h(
           'p.hint',
           { style: 'max-width: 52ch' },
-          `${t('For people aged 18 and over.')} ${t('Your papers and progress stay on this computer.')} `,
+          `${t('For people aged 18 and over.')} ${t('Your papers and progress are saved on this computer. To write lessons, your paper is sent to Anthropic’s AI through Steelfable’s server.')} `,
           h('button.link.quiet', { type: 'button', onclick: () => window.margin.openPrivacy() }, t('Privacy policy')),
         ),
       ),

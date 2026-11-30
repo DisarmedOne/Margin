@@ -140,3 +140,7 @@ release-upload/
 data/
 installer/bin/
 installer/obj/
+
+# Cloudflare local cache and secrets
+.wrangler/
+.dev.vars
