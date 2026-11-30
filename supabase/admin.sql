@@ -62,6 +62,28 @@ create table if not exists public.admin_drafts (
 );
 alter table public.admin_mail_log add column if not exists draft_id bigint references public.admin_drafts (id) on delete set null;
 
+-- What watch.sql has noticed: app releases and changes to the privacy policy and terms.
+-- The first sighting of each source is only the starting point (baseline), not news.
+create table if not exists public.admin_events (
+  id bigint generated always as identity primary key,
+  seen_at timestamptz not null default now(),
+  source text not null,
+  mark text not null,    -- the version, or a fingerprint of the page's text
+  title text not null,
+  url text not null,
+  content text not null default '', -- a page's text, to see later what changed
+  baseline boolean not null
+);
+create index if not exists admin_events_source on public.admin_events (source, id desc);
+create table if not exists public.admin_watch_state (
+  source text primary key,
+  checked_at timestamptz not null,
+  ok boolean not null
+);
+
+alter table public.admin_events enable row level security;
+alter table public.admin_watch_state enable row level security;
+revoke all on public.admin_events, public.admin_watch_state from anon, authenticated;
 alter table public.admin_drafts enable row level security;
 revoke all on public.admin_drafts from anon, authenticated;
 alter table public.admins enable row level security;
@@ -164,7 +186,12 @@ begin
         from public.admin_mail_log order by at desc limit 20) l), '[]'::jsonb),
     'drafts', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'createdAt', d.created_at, 'sender', d.sender,
           'subject', d.subject, 'text', d.body, 'reason', d.reason) order by d.id)
-        from public.admin_drafts d where d.status = 'waiting'), '[]'::jsonb)
+        from public.admin_drafts d where d.status = 'waiting'), '[]'::jsonb),
+    'events', coalesce((select jsonb_agg(to_jsonb(x) order by x.id desc) from (
+        select id, title, url, seen_at as "seenAt" from public.admin_events where not baseline order by id desc limit 10) x), '[]'::jsonb),
+    'watch', (select jsonb_build_object('checkedAt', max(checked_at),
+          'failing', coalesce(jsonb_agg(source order by source) filter (where not ok), '[]'::jsonb))
+        from public.admin_watch_state)
   );
 end $$;
 
@@ -385,6 +412,48 @@ begin
   perform public.admin_note(v_me, 'admin.remove', p_user);
 end $$;
 
+-- ---------- noticing changes ----------
+-- p_body is what was fetched, or null if that did not work. Returns true when something new was recorded.
+-- Called only by admin_watch() in watch.sql.
+create or replace function public.admin_watch_record(p_source text, p_body text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_kind text := split_part(p_source, ':', 1);
+  v_name text := split_part(p_source, ':', 2);
+  v_mark text;
+  v_text text := '';
+  v_title text;
+  v_url text;
+  v_last text;
+begin
+  if v_kind = 'release' and v_name in ('margin', 'indent', 'fluent') then
+    v_mark := substring(p_body from '^version: ([0-9]+[.][0-9]+[.][0-9]+)[[:space:]]');
+    v_title := initcap(v_name) || ' ' || v_mark || ' released';
+    v_url := 'https://github.com/DisarmedOne/' || initcap(v_name) || '/releases/tag/v' || v_mark;
+  elsif v_kind = 'page' and v_name in ('privacy', 'terms') then
+    -- only the words inside <main>, so a new menu or style is not a change
+    v_text := btrim(regexp_replace(regexp_replace(coalesce(substring(p_body from '<main[^>]*>(.*)</main>'), ''), '<[^>]*>', ' ', 'g'), '[[:space:]]+', ' ', 'g'));
+    if char_length(v_text) >= 200 then v_mark := md5(v_text); end if; -- shorter is an error page
+    v_title := case v_name when 'privacy' then 'Privacy policy changed' else 'Terms changed' end;
+    v_url := 'https://steelfable.com/' || v_name || '/';
+  else
+    raise exception 'margin:source';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('admin_watch'));
+  insert into public.admin_watch_state (source, checked_at, ok) values (p_source, now(), v_mark is not null)
+    on conflict (source) do update set checked_at = excluded.checked_at, ok = excluded.ok;
+  if v_mark is null then return false; end if;
+
+  select mark into v_last from public.admin_events where source = p_source order by id desc limit 1;
+  if v_mark = v_last then return false; end if;
+  -- a version seen before is not news again; a page changed back to older words is
+  if v_kind = 'release' and exists (select 1 from public.admin_events where source = p_source and mark = v_mark) then return false; end if;
+  insert into public.admin_events (source, mark, title, url, content, baseline)
+  values (p_source, v_mark, v_title, v_url, v_text, v_last is null);
+  return v_last is not null;
+end $$;
+
 -- ---------- email ----------
 -- Picks the recipients here, from real accounts, so the website can never send to an arbitrary address.
 -- p_user is one account; leave it out to write to every account (needs a fresh code).
@@ -451,6 +520,7 @@ end $$;
 -- Everything starts closed, then only what a signed-in person may call is opened.
 revoke all on function
   public.admin_require(boolean, boolean), public.admin_note(uuid, text, uuid, text), public.admin_target(uuid),
+  public.admin_watch_record(text, text),
   public.admin_status(), public.my_plans(), public.admin_overview(), public.admin_users(text, text, integer, uuid),
   public.admin_admins(), public.admin_groups(text, integer), public.admin_activity(integer),
   public.admin_plan_set(uuid, text[], timestamptz, text), public.admin_plan_remove(uuid, text), public.admin_papers_reset(uuid),

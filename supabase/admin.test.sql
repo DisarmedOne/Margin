@@ -154,6 +154,26 @@ begin
   insert into public.admin_mail_log (sender, subject, to_everyone, recipients, sent) values ('a', 'b', true, 89, true);
   assert public.admin_mail_start('a', 'b', amy) ->> 'error' = 'limit', 'daily limit';
 
+  -- Noticing changes: the first sighting is the starting point, and each change is recorded once
+  delete from public.admin_events; -- undone with everything else
+  delete from public.admin_watch_state;
+  assert not public.admin_watch_record('release:margin', E'version: 1.0.0\nfiles:\n'), 'first sighting is not news';
+  assert not public.admin_watch_record('release:margin', E'version: 1.0.0\n'), 'same version';
+  assert public.admin_watch_record('release:margin', E'version: 1.1.0\r\nfiles:\r\n'), 'new version';
+  assert not public.admin_watch_record('release:margin', E'version: 1.0.0\n'), 'going back is not news';
+  assert not public.admin_watch_record('release:margin', 'Not Found'), 'not a version file';
+  assert (select not ok from public.admin_watch_state where source = 'release:margin'), 'failed check noted';
+  assert not public.admin_watch_record('page:terms', '<main><p>' || repeat('old words ', 30) || '</p></main>'), 'first page';
+  assert not public.admin_watch_record('page:terms', '<nav>new menu</nav><main class="x">\n <p class="y">' || repeat('old words ', 30) || '</p></main>'), 'only markup changed';
+  assert public.admin_watch_record('page:terms', '<main><p>' || repeat('new words ', 30) || '</p></main>'), 'words changed';
+  assert public.admin_watch_record('page:terms', '<main><p>' || repeat('old words ', 30) || '</p></main>'), 'changed back is a change';
+  assert not public.admin_watch_record('page:terms', '<main>Error</main>') and not public.admin_watch_record('page:terms', null), 'error page or no answer';
+  assert pg_temp.error_of('select public.admin_watch_record(''page:evil'', ''x'')') = 'margin:source', 'unknown source';
+  perform pg_temp.act(amy, amy_s);
+  r := public.admin_overview();
+  assert jsonb_array_length(r -> 'events') = 3 and r -> 'events' -> 2 ->> 'title' = 'Margin 1.1.0 released', 'news only';
+  assert r -> 'watch' -> 'failing' = '["page:terms", "release:margin"]'::jsonb, 'failing sources listed';
+
   -- The record: what happened is there, with no address stored in it
   r := public.admin_activity();
   assert (r ->> 'total')::int >= 10, 'actions recorded';
@@ -167,11 +187,11 @@ begin
   assert pg_temp.error_of('select public.admin_overview()') = 'margin:forbidden', 'removed admin is out';
 
   -- Nothing is reachable around the functions
-  assert not exists (select 1 from unnest(array['admins', 'admin_mail_log', 'admin_audit', 'admin_drafts', 'entitlements']) t,
+  assert not exists (select 1 from unnest(array['admins', 'admin_mail_log', 'admin_audit', 'admin_drafts', 'admin_events', 'admin_watch_state', 'entitlements']) t,
     unnest(array['anon', 'authenticated']) who where has_table_privilege(who, 'public.' || t, 'select,insert,update,delete')), 'tables closed';
   assert not exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
     where s.nspname = 'public' and (p.proname like 'admin\_%' or p.proname = 'my_plans') and has_function_privilege('anon', p.oid, 'execute')), 'nothing for signed-out users';
-  assert not exists (select 1 from unnest(array['public.admin_require(boolean, boolean)', 'public.admin_note(uuid, text, uuid, text)', 'public.admin_target(uuid)']) f
+  assert not exists (select 1 from unnest(array['public.admin_require(boolean, boolean)', 'public.admin_note(uuid, text, uuid, text)', 'public.admin_target(uuid)', 'public.admin_watch_record(text, text)']) f
     where has_function_privilege('authenticated', f, 'execute')), 'helpers closed';
 
   raise exception 'ALL ADMIN CHECKS PASSED (nothing was kept)';
