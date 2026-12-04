@@ -304,31 +304,58 @@ namespace MarginSetup
 
             g.DrawString("Margin", fWord, Brush(Ink), 34, 34);
             var ww = g.MeasureString("Margin", fWord, PointF.Empty, StringFormat.GenericTypographic).Width;
-            g.FillRectangle(Brush(Accent), 34 + ww + 8, 51, 6, 6);
+            g.FillRectangle(Brush(Accent), 34 + ww + 10, 51, 6, 6);
             g.FillRectangle(Brush(Ink), 36, 78, Side - 68, 2);
 
             g.DrawString("M", fBig, Brush(Ink), 26, 98);
             var mw = g.MeasureString("M", fBig, PointF.Empty, StringFormat.GenericTypographic).Width;
-            g.FillRectangle(Brush(Accent), 26 + mw + 10, 196, 14, 14);
+            g.FillRectangle(Brush(Accent), 26 + mw + 20, 196, 14, 14);
 
             Tracked(g, uninstall ? "UNINSTALL" : update ? "UPDATE" : "SETUP", fLabel, Ink3, 36, 350);
             g.DrawString(uninstall ? "Thanks for\nreading with us." : update ? "A fresh edition\nis on its way." : "Study papers\nby playing them.", fSideLine, Brush(Ink), 34, 368);
             DrawMaker(g);
         }
 
-        // "by Steelfable", with the studio's mark: a slate square holding an S and a small block.
+        // "by Steelfable", with the studio's mark: a near-black rounded square, a white serif S and a small blue block.
         void DrawMaker(Graphics g)
         {
-            using (var p = new Pen(Rule, 1)) g.DrawLine(p, 36, 424, Side - 32, 424);
+            using (var p = new Pen(Rule, 1)) g.DrawLine(p, 36, 420, Side - 32, 420);
             var format = StringFormat.GenericTypographic;
-            g.DrawString("by", fSmall, Brush(Ink3), 36, 441, format);
-            const float x = 58, y = 436, size = 24;
-            using (var b = new SolidBrush(Hex("3D5A73"))) g.FillRectangle(b, x, y, size, size);
-            using (var f = new Font("Georgia", 19, FontStyle.Bold, GraphicsUnit.Pixel))
-                g.DrawString("S", f, Brush(Hex("F9FAFA")), x + 3.2f, y + 1.2f, format);
-            using (var b = new SolidBrush(Hex("F9FAFA"))) g.FillRectangle(b, x + 16.5f, y + 15.5f, 3.5f, 3.5f);
+            g.DrawString("by", fSmall, Brush(Ink3), 36, 440, format);
+            DrawStudioMark(g, 58, 432, 28);
             using (var f = new Font("Georgia", 16, FontStyle.Bold, GraphicsUnit.Pixel))
-                g.DrawString("Steelfable", f, Brush(Ink), x + size + 9, 438.5f, format);
+                g.DrawString("Steelfable", f, Brush(Ink), 58 + 28 + 10, 438.5f, format);
+        }
+
+        // The same proportions as the logo on steelfable.com (a 512 square: S at 20-60% across, block at 68-80%).
+        static void DrawStudioMark(Graphics g, float x, float y, float size)
+        {
+            using (var path = RoundedRect(x, y, size, size, size * 0.18f))
+            using (var b = new SolidBrush(Hex("0F1317"))) g.FillPath(b, path);
+            using (var s = new GraphicsPath())
+            {
+                s.AddString("S", new FontFamily("Georgia"), (int)FontStyle.Bold, 100, PointF.Empty, StringFormat.GenericTypographic);
+                var r = s.GetBounds();
+                var m = new Matrix();
+                float tx = x + size * 0.197f, ty = y + size * 0.27f, tw = size * 0.40f, th = size * 0.50f;
+                m.Translate(-r.X, -r.Y);
+                m.Scale(tw / r.Width, th / r.Height, MatrixOrder.Append);
+                m.Translate(tx, ty, MatrixOrder.Append);
+                s.Transform(m);
+                using (var b = new SolidBrush(Hex("F1F2F4"))) g.FillPath(b, s);
+            }
+            using (var b = new SolidBrush(Hex("84ADCD"))) g.FillRectangle(b, x + size * 0.677f, y + size * 0.644f, size * 0.126f, size * 0.126f);
+        }
+
+        static GraphicsPath RoundedRect(float x, float y, float w, float h, float r)
+        {
+            var p = new GraphicsPath();
+            p.AddArc(x, y, 2 * r, 2 * r, 180, 90);
+            p.AddArc(x + w - 2 * r, y, 2 * r, 2 * r, 270, 90);
+            p.AddArc(x + w - 2 * r, y + h - 2 * r, 2 * r, 2 * r, 0, 90);
+            p.AddArc(x, y + h - 2 * r, 2 * r, 2 * r, 90, 90);
+            p.CloseFigure();
+            return p;
         }
 
         void CloseButton(Graphics g)
@@ -415,6 +442,7 @@ namespace MarginSetup
                 else
                 {
                     if (hot) g.FillRectangle(Brush(Sunken), r);
+                    using (var p = new Pen(hot ? Ink3 : RuleStrong, 1)) g.DrawRectangle(p, r.X, r.Y, r.Width - 1, r.Height - 1);
                 }
                 var f = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                 g.DrawString(text, fButton, Brush(main ? Bg : Ink), r, f);
