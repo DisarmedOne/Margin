@@ -34,6 +34,8 @@ function client(getToken) {
   const call = async (name, args) => rpc(name, args, await getToken());
   return {
     usage: () => call('paper_status', {}),
+    // A mistake in a practice question. The server keeps one report per question per account.
+    report: (set, question, note) => call('bank_report', { p_set: set, p_question: question, p_note: note }),
     // Before reading: is there a place for this file? `pending` counts other files still being read.
     async check(key, pending = 0) {
       const r = await call('paper_status', { p_fingerprint: key });

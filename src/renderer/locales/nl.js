@@ -678,4 +678,7 @@ export default {
   'Mastered {n}': 'Beheerst {n}',
   '{n} part|{n} parts': { one: '{n} onderdeel', other: '{n} onderdelen' },
   '{n} question|{n} questions': { one: '{n} vraag', other: '{n} vragen' },
+  'Thanks. We will check this question.': 'Bedankt. We kijken naar deze vraag.',
+  'Reported': 'Gemeld',
+  'Report a mistake': 'Meld een fout',
 };

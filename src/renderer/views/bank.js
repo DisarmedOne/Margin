@@ -191,10 +191,26 @@ export default function bank(root, S, ctx) {
           opts,
           locked ? h('p.small.bank-why', {}, q.explanation) : null,
           locked && q.source ? h('p.label', {}, q.source) : null,
-          locked ? h('div.row', {}, h('button.btn.lg', { onclick: advance }, t('Next'), iconEl('arrow'))) : null,
+          locked ? h('div.row', {}, h('button.btn.lg', { onclick: advance }, t('Next'), iconEl('arrow')), reportBtn(q)) : null,
         ),
       ),
     );
+  }
+
+  // Tells us a question is wrong. Needs an account; one report per question.
+  const reported = new Set();
+  function reportBtn(q) {
+    const done = reported.has(q.id);
+    return h('button.btn.secondary', { disabled: done, onclick: async () => {
+      try {
+        await api(window.margin.bankReport(q.set ?? run.unit.id, q.id, ''));
+        reported.add(q.id);
+        toast(t('Thanks. We will check this question.'));
+        question();
+      } catch (e) {
+        toast(e.message);
+      }
+    } }, done ? t('Reported') : t('Report a mistake'));
   }
 
   function answer(q, i) {

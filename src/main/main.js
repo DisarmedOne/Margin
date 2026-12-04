@@ -838,6 +838,10 @@ function registerIpc() {
     await store.save();
     return null;
   });
+  handle('bank:report', async (id, qid, note) => {
+    if (typeof id !== 'string' || typeof qid !== 'string' || !S().account) throw new ai.MarginError('SIGNIN', 'Sign in to report a mistake.');
+    return limitApi.report(id, qid, typeof note === 'string' ? note.slice(0, 300) : '');
+  });
   handle('review:due', dueCards);
   handle('review:rate', rateCard);
   handle('profile:get', profileView);
