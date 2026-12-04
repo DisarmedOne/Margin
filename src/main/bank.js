@@ -1,0 +1,78 @@
+// The practice bank: ready-made questions that cost no AI calls. Pure functions, no Electron.
+// A set is { id, title, questions: [...] }. Learner progress is { [setId]: { [questionId]: { box, seen, right, last } } }.
+const DAY = 864e5;
+// How long a question rests after a right answer, by box. Box 0 means it was last answered wrong.
+const REST = [0, 1, 3, 7, 21, 60].map((d) => d * DAY);
+const TOP = REST.length - 1;
+
+// A question the app can show, or null. Anything unexpected in downloaded data is dropped.
+function clean(q) {
+  const str = (v, max) => (typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : null);
+  const id = typeof q?.id === 'string' && /^[a-z0-9-]{3,60}$/.test(q.id) ? q.id : null;
+  const prompt = str(q?.prompt, 1200);
+  const explanation = str(q?.explanation, 1200);
+  const topic = str(q?.topic, 60);
+  const options = Array.isArray(q?.options) && q.options.length >= 2 && q.options.length <= 5 ? q.options.map((o) => str(o, 400)) : null;
+  const answer = Number.isInteger(q?.answer) ? q.answer : -1;
+  const difficulty = Number.isInteger(q?.difficulty) && q.difficulty >= 1 && q.difficulty <= 5 ? q.difficulty : null;
+  if (!id || !prompt || !explanation || !topic || !options || options.includes(null) || answer < 0 || answer >= options.length || !difficulty) return null;
+  const passage = q.passage == null ? undefined : str(q.passage, 6000);
+  if (q.passage != null && !passage) return null;
+  const source = q.source == null ? undefined : str(q.source, 200);
+  return { id, topic, difficulty, prompt, options, answer, explanation, ...(passage && { passage }), ...(source && { source }) };
+}
+
+// The questions of a downloaded set that pass clean(), without repeated ids.
+function cleanSet(set) {
+  const seen = new Set();
+  return (Array.isArray(set?.questions) ? set.questions : []).map(clean).filter((q) => q && !seen.has(q.id) && seen.add(q.id));
+}
+
+// Records an answer: right moves the question up a box, wrong sends it back to box 0.
+function record(entry, correct, now = Date.now()) {
+  const e = entry ?? { box: 0, seen: 0, right: 0, last: 0 };
+  return { box: correct ? Math.min(TOP, e.box + 1) : 0, seen: e.seen + 1, right: e.right + (correct ? 1 : 0), last: now };
+}
+
+// How well a topic is known, 0 to 1, from the boxes of the questions tried in it.
+function mastery(questions, progress, topic) {
+  const tried = questions.filter((q) => q.topic === topic && progress[q.id]);
+  if (!tried.length) return 0;
+  return tried.reduce((sum, q) => sum + progress[q.id].box / TOP, 0) / tried.length;
+}
+
+// Picks up to n questions to ask next. New and overdue questions come first, weak topics more often,
+// and the level follows how well the topic is known. `rand` is injectable for tests.
+function pick(questions, progress, { n = 10, topic = null, exclude = [], now = Date.now(), rand = Math.random } = {}) {
+  const skip = new Set(exclude);
+  const pool = questions.filter((q) => (!topic || q.topic === topic) && !skip.has(q.id));
+  const known = Object.fromEntries([...new Set(questions.map((q) => q.topic))].map((t) => [t, mastery(questions, progress, t)]));
+  const weighted = pool
+    .map((q) => {
+      const p = progress[q.id];
+      if (p && now - p.last < REST[p.box]) return null; // still resting
+      const state = !p ? 1 : p.box === 0 ? 1.6 : 1.1;
+      // A topic known well should get harder questions: aim at difficulty 1 + 4 * mastery, plus a little.
+      const target = 1 + 4 * known[q.topic] + 0.5;
+      const fit = 1 / (1 + Math.abs(q.difficulty - target));
+      return { q, w: state * (1.2 - known[q.topic]) * fit };
+    })
+    .filter(Boolean);
+  const out = [];
+  while (out.length < n && weighted.length) {
+    let r = rand() * weighted.reduce((s, x) => s + x.w, 0);
+    let i = weighted.findIndex((x) => (r -= x.w) < 0);
+    if (i < 0) i = weighted.length - 1;
+    out.push(weighted.splice(i, 1)[0].q);
+  }
+  return out;
+}
+
+// What the learner has done in a set: tried, mastered (box 4 or more) and left.
+function summary(questions, progress) {
+  const tried = questions.filter((q) => progress[q.id]).length;
+  const mastered = questions.filter((q) => progress[q.id]?.box >= 4).length;
+  return { total: questions.length, tried, mastered };
+}
+
+module.exports = { clean, cleanSet, record, mastery, pick, summary, REST };

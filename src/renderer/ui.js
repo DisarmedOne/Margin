@@ -89,6 +89,7 @@ export const icon = {
   back: svg('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
   flame: svg('<path d="M12 21c-4 0-6.5-2.6-6.5-6 0-3.2 2.3-5 3.5-7.5.6 1.6 1.5 2.5 2.5 3 0-3 1-5.5 3.5-7.5-.3 3 3.5 5.8 3.5 11 0 4-2.5 7-6.5 7z"/>'),
   retry: svg('<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'),
+  search: svg('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>'),
   folder: svg('<path d="M3 6h7l2 2h9v11H3z"/>'),
 };
 

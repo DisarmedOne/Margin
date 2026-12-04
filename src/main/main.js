@@ -16,6 +16,7 @@ const { cardsCsv } = require('./cards-csv');
 const exam = require('./exam');
 const deck = require('./deck');
 const paperLimit = require('./limit');
+const bank = require('./bank');
 
 // Slide files are mostly pictures, which are not sent anywhere, so they may be much bigger.
 const BAR = { light: { color: '#F2EFE7', symbolColor: '#45423C' }, dark: { color: '#161513', symbolColor: '#BDB7AA' } };
@@ -672,6 +673,37 @@ async function accountSignOut() {
   return null;
 }
 
+
+// ---------- Practice bank ----------
+// Ready-made questions from steelfable.com/bank/ (no AI calls). The newest download is kept on disk for offline use.
+const BANK_URL = process.env.MARGIN_BANK_URL || 'https://steelfable.com/bank/';
+const bankCache = new Map();
+async function bankFile(name) {
+  if (!/^[a-z0-9-]{1,60}.json$/.test(name)) throw new Error('bad bank file');
+  const disk = path.join(store.root(), 'bank', name);
+  try {
+    const res = await fetch(BANK_URL + name, { signal: AbortSignal.timeout(15e3) });
+    if (!res.ok) throw new Error('bank ' + res.status);
+    const text = await res.text();
+    const json = JSON.parse(text);
+    await fs.mkdir(path.dirname(disk), { recursive: true });
+    await fs.writeFile(disk, text);
+    return json;
+  } catch {
+    try {
+      return JSON.parse(await fs.readFile(disk, 'utf8'));
+    } catch {
+      throw new ai.MarginError('OFFLINE', 'Cannot reach {name}. Check your internet connection.', { name: 'Steelfable' });
+    }
+  }
+}
+async function bankSet(id) {
+  const index = await bankFile('index.json');
+  const entry = (Array.isArray(index?.sets) ? index.sets : []).find((s) => s?.id === id);
+  if (!entry) throw new Error('unknown set');
+  return bank.cleanSet(await bankFile(entry.file));
+}
+
 // ---------- IPC ----------
 // Every handler resolves to { ok, data } or { ok: false, error } so the renderer gets clean messages.
 function handle(channel, fn) {
@@ -783,6 +815,30 @@ function registerIpc() {
     const paper = findPaper(id);
     const lv = paper.levels[index];
     return remote.grade({ chapter: paper.outline.chapters[index], keyPoints: lv.teachBack.keyPoints, prompt, answer: String(answer).slice(0, 4000) });
+  });
+  handle('bank:index', async () => {
+    const index = await bankFile('index.json');
+    const progress = S().bank ?? {};
+    return (Array.isArray(index?.sets) ? index.sets : [])
+      .filter((s) => typeof s?.id === 'string' && typeof s.title === 'string' && /^[a-z0-9-]{1,60}.json$/.test(s.file))
+      .map((s) => ({ id: s.id, title: s.title.slice(0, 120), description: String(s.description ?? '').slice(0, 300), filters: s.filters && typeof s.filters === 'object' ? s.filters : {}, count: Number(s.count) || 0, tried: Object.keys(progress[s.id] ?? {}).length }));
+  });
+  handle('bank:next', async (id, topic) => {
+    const questions = await bankSet(id);
+    const progress = (S().bank ?? {})[id] ?? {};
+    return {
+      questions: bank.pick(questions, progress, { n: 10, topic: typeof topic === 'string' ? topic : null }),
+      topics: [...new Set(questions.map((q) => q.topic))].map((t) => ({ topic: t, mastery: bank.mastery(questions, progress, t) })),
+      summary: bank.summary(questions, progress),
+    };
+  });
+  handle('bank:answer', async (id, qid, correct) => {
+    if (typeof id !== 'string' || typeof qid !== 'string') return null;
+    const all = (S().bank ??= {});
+    const mine = (all[id] ??= {});
+    mine[qid] = bank.record(mine[qid], correct === true);
+    await store.save();
+    return null;
   });
   handle('review:due', dueCards);
   handle('review:rate', rateCard);

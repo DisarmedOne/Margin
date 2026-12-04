@@ -30,6 +30,8 @@ const fresh = () => ({
   guestPapers: [],
   lastReminder: null,
   exams: [],
+  // Practice bank progress: { [setId]: { [questionId]: { box, seen, right, last } } }
+  bank: {},
 });
 
 const store = {

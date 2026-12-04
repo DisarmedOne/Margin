@@ -4,6 +4,9 @@ const call = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
 
 contextBridge.exposeInMainWorld('margin', {
   boot: () => call('boot'),
+  bankIndex: () => call('bank:index'),
+  bankNext: (id, topic) => call('bank:next', id, topic),
+  bankAnswer: (id, qid, correct) => call('bank:answer', id, qid, correct),
   setSettings: (patch) => call('settings:set', patch),
   sendCode: (email) => call('account:send', email),
   verifyCode: (email, code) => call('account:verify', email, code),

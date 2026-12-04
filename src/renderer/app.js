@@ -6,6 +6,7 @@ import { makeTopbar } from './topbar.js';
 import { h, iconEl, api, toast, setSound, plain, sound } from './ui.js';
 import { t, tn, setLang } from './i18n.js';
 import library from './views/library.js';
+import bank from './views/bank.js';
 import paper from './views/paper.js';
 import level from './views/level.js';
 import review from './views/review.js';
@@ -19,7 +20,7 @@ import { timer } from './focus.js';
 import groups from './views/groups.js';
 import cards from './views/cards.js';
 
-const views = { add, practice, library, paper, level, review, progress, settings, exams, signin, groups, cards };
+const views = { bank, add, practice, library, paper, level, review, progress, settings, exams, signin, groups, cards };
 const FOCUS = new Set(['signin', 'level']);
 
 const S = { settings: null, profile: null, papers: [], languages: {}, route: { name: 'library' } };
@@ -97,7 +98,7 @@ const ctx = {
   },
 };
 
-const PAGES = { library: 'Library', add: 'Library', review: 'Review', cards: 'Review', exams: 'Exams', practice: 'Study tools', groups: 'Groups', progress: 'Progress', settings: 'Settings' };
+const PAGES = { bank: 'Search', library: 'Library', add: 'Library', review: 'Review', cards: 'Review', exams: 'Exams', practice: 'Study tools', groups: 'Groups', progress: 'Progress', settings: 'Settings' };
 const pageTitle = (route) => {
   if (route.name === 'paper') {
     const paper = S.papers.find((p) => p.id === route.id);
@@ -198,6 +199,7 @@ function renderSidebar() {
     h(
       'nav.nav',
       { 'aria-label': t('Main') },
+      navItem('bank', t('Search'), 'search'),
       navItem('library', t('Library'), 'library'),
       navItem('review', t('Review'), 'review', p.due),
       navItem('exams', t('Exams'), 'exams'),
