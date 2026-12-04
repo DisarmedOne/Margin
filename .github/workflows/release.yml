@@ -59,3 +59,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh release create "$GITHUB_REF_NAME" Margin-Setup-*.exe latest.yml --title "${GITHUB_REF_NAME#v}" --generate-notes --latest --verify-tag
+      # Our own download address, which the apps and steelfable.com read. latest.yml goes last, so an app
+      # never sees a new version before its installer is there. Installers are kept; only latest.yml is not cached.
+      - name: Publish to downloads.steelfable.com
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+        run: |
+          aws s3 cp Margin-Setup-*.exe s3://steelfable-downloads/margin/ --endpoint-url "$ENDPOINT"
+          aws s3 cp latest.yml s3://steelfable-downloads/margin/latest.yml --endpoint-url "$ENDPOINT" --cache-control "no-cache"

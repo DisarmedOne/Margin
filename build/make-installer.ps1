@@ -12,8 +12,8 @@ dotnet build installer\MarginSetup.csproj -c Release -o installer\bin\out --nolo
 if ($LASTEXITCODE) { throw 'Installer build failed.' }
 
 # electron-builder only writes this file for its own installers, and the app needs it to find updates.
-$publish = (Get-Content package.json -Raw | ConvertFrom-Json).build.publish
-$updateConfig = "provider: $($publish.provider)`nowner: $($publish.owner)`nrepo: $($publish.repo)`nupdaterCacheDirName: margin-updater`n"
+# From 1.24.0 the app looks for updates on our own download address, so the source repo can be private.
+$updateConfig = "provider: generic`nurl: https://downloads.steelfable.com/margin/`nupdaterCacheDirName: margin-updater`n"
 [IO.File]::WriteAllText((Join-Path $app 'resources\app-update.yml'), $updateConfig)
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
