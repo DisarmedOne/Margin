@@ -68,5 +68,9 @@ jobs:
           AWS_DEFAULT_REGION: auto
           ENDPOINT: ${{ secrets.R2_ENDPOINT }}
         run: |
-          aws s3 cp Margin-Setup-*.exe s3://steelfable-downloads/margin/ --endpoint-url "$ENDPOINT"
-          aws s3 cp latest.yml s3://steelfable-downloads/margin/latest.yml --endpoint-url "$ENDPOINT" --cache-control "no-cache"
+          # Big installers need smaller parts, no read timeout and retries, or R2 can time out.
+          aws configure set default.s3.multipart_chunksize 16MB
+          aws configure set default.s3.max_concurrent_requests 3
+          aws configure set default.max_attempts 5
+          aws s3 cp Margin-Setup-*.exe s3://steelfable-downloads/margin/ --endpoint-url "$ENDPOINT" --cli-read-timeout 0
+          aws s3 cp latest.yml s3://steelfable-downloads/margin/latest.yml --endpoint-url "$ENDPOINT" --cli-read-timeout 0 --cache-control "no-cache"
