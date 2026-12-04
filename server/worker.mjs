@@ -8,8 +8,8 @@ const KEEP_MS = 396 * 24 * 60 * 60 * 1000;
 // One object named 'all' counts calls for everyone in the world and empties itself daily.
 // One object per account counts that account's papers.
 export class Limits extends DurableObject {
-  take(who, caps, day) {
-    return take(this.ctx.storage, who, caps, day);
+  take(who, caps, day, pro) {
+    return take(this.ctx.storage, who, caps, day, pro);
   }
 
   async charge(doc, pages, max, month) {
@@ -29,14 +29,16 @@ export class Limits extends DurableObject {
 
 export default {
   fetch(request, env) {
-    const caps = { visitor: Number(env.CALLS_PER_VISITOR), day: Number(env.CALLS_PER_DAY) };
+    const caps = { visitor: Number(env.CALLS_PER_VISITOR), day: Number(env.CALLS_PER_DAY), free: Number(env.CALLS_PER_DAY_FREE) };
     const counter = env.LIMITS.get(env.LIMITS.idFromName('all'));
     const month = new Date().toISOString().slice(0, 7); // UTC: the count starts again on the 1st
     const max = { papers: Number(env.PAPERS_PER_MONTH), pages: Number(env.PAGES_PER_PAPER), calls: Number(env.DOC_CALLS_PER_MONTH), perPaper: Number(env.CALLS_PER_PAPER) };
-    const quota = (key) => {
+    const quota = (key, pro) => {
       const account = env.LIMITS.get(env.LIMITS.idFromName(`account:${key}`));
-      return { max, charge: (doc, pages) => account.charge(doc, pages, max, month), refund: (doc) => account.refund(doc, month) };
+      // Free accounts get a set number of papers in all; Pro has no such limit.
+      const limits = { ...max, lifetime: pro ? null : Number(env.FREE_PAPERS) };
+      return { max: limits, charge: (doc, pages) => account.charge(doc, pages, limits, month), refund: (doc) => account.refund(doc, month) };
     };
-    return handle(request, env, (who) => counter.take(who, caps, new Date().toISOString().slice(0, 10)), quota);
+    return handle(request, env, (who, pro) => counter.take(who, caps, new Date().toISOString().slice(0, 10), pro), quota);
   },
 };

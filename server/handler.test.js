@@ -132,6 +132,14 @@ test('calls are capped per visitor and for everyone, and the count starts again 
   assert.equal(await take(storage, 'a', caps, 'tue'), true);
 });
 
+test('part of the day is kept for Pro accounts', async () => {
+  const map = new Map();
+  const storage = { get: async (k) => map.get(k), put: async (k, v) => map.set(k, v), deleteAll: async () => map.clear() };
+  const caps = { visitor: 9, day: 4, free: 2 };
+  assert.deepEqual([await take(storage, 'a', caps, 'mon'), await take(storage, 'b', caps, 'mon'), await take(storage, 'c', caps, 'mon')], [true, true, false], 'free stops at 2');
+  assert.deepEqual([await take(storage, 'p', caps, 'mon', true), await take(storage, 'q', caps, 'mon', true), await take(storage, 'r', caps, 'mon', true)], [true, true, false], 'Pro uses the rest, up to 4');
+});
+
 test('pages: a PDF counts its own, text is estimated, a picture is one', () => {
   const plain = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Pages /Resources << /Font << >> >> /Count 12 /Kids [2 0 R] >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 5 >>\nendobj\n3 0 obj\n<< /Type /Outlines /Count 99 >>\nendobj');
   assert.equal(pdfPages(plain), 12);
@@ -146,6 +154,19 @@ test('pages: a PDF counts its own, text is estimated, a picture is one', () => {
   const set = { kind: 'set', parts: [{ kind: 'pdf', data: plain.toString('base64') }, { kind: 'image', data: 'x' }, { kind: 'text', data: 'word '.repeat(600) }] };
   assert.equal(countPages(set, 100), 15);
   assert.equal(countPages({ kind: 'pdf', data: Buffer.from('%PDF locked').toString('base64') }, 9000), 5);
+});
+
+test('a free account gets a set number of papers in all, not per month; Pro has none, and a refund gives the place back', async () => {
+  const storage = memory();
+  const max = { papers: 40, pages: 50, lifetime: 2 };
+  const add = (doc, month, m = max) => charge(storage, doc, 1, m, month);
+  assert.equal((await add('a', '2026-11')).ok, true);
+  assert.equal((await add('b', '2026-12')).ok, true);
+  assert.equal((await add('c', '2027-01')).why, 'free');
+  assert.equal((await add('a', '2027-01')).ok, true, 'a counted paper stays free');
+  assert.equal((await add('c', '2027-01', { ...max, lifetime: null })).ok, true, 'Pro has no limit');
+  await refund(storage, 'c', '2027-01');
+  assert.equal(await storage.get('lifetime'), 2);
 });
 
 test('an account gets a set number of new papers a month; a counted paper stays free', async () => {

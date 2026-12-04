@@ -11,10 +11,12 @@
   "durable_objects": { "bindings": [{ "name": "LIMITS", "class_name": "Limits" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Limits"] }],
   // Calls per day (UTC). A paper read to the end is about 15 calls; one call costs at most about
-  // 2 US cents, so 200 a day can never spend more than about $3.50 a day.
+  // 2 US cents, so 100 a day can never spend more than about $2 a day. Free accounts can use the day only
+  // up to CALLS_PER_DAY_FREE; the rest is kept for Pro accounts.
   // A whole school can share one visitor address, so that cap is not tight.
-  "vars": { "CALLS_PER_VISITOR": "60", "CALLS_PER_DAY": "200",
+  "vars": { "CALLS_PER_VISITOR": "60", "CALLS_PER_DAY": "100", "CALLS_PER_DAY_FREE": "60",
     "PAPERS_PER_MONTH": "40",
+    "FREE_PAPERS": "3",
     "PAGES_PER_PAPER": "50",
     // Calls that carry a document, per month: for one account and for one of its papers. A paper read
     // to the end is 1 outline and up to 8 levels. At about 2 cents at most, 500 is about $10.

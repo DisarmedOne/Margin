@@ -80,14 +80,15 @@ function plan(path, body) {
 
 // One day's counters. `storage` is the Durable Object's, which runs one request at a time,
 // so two calls can never take the same last slot.
-async function take(storage, who, caps, day) {
+// Part of the day is kept for Pro accounts: a free account stops at caps.free calls in all, a Pro account at caps.day.
+async function take(storage, who, caps, day, pro = false) {
   if ((await storage.get('day')) !== day) {
     await storage.deleteAll();
     await storage.put('day', day);
   }
   const total = (await storage.get('total')) ?? 0;
   const mine = (await storage.get(who)) ?? 0;
-  if (total >= caps.day || mine >= caps.visitor) return false;
+  if (total >= (pro ? caps.day : (caps.free ?? caps.day)) || mine >= caps.visitor) return false;
   await storage.put('total', total + 1);
   await storage.put(who, mine + 1);
   return true;
@@ -97,14 +98,16 @@ async function take(storage, who, caps, day) {
 // also in a later month. Every call that carries a document is also counted, per paper and for the
 // whole account, because each one costs money. A failed call stays counted for the same reason.
 // `storage` belongs to this account's own Durable Object, one request at a time.
-// `max` is { papers, pages, calls, perPaper }: new papers a month, pages in one paper, document
-// calls a month for the account and for one paper.
+// `max` is { papers, pages, calls, perPaper, lifetime }: new papers a month, pages in one paper, document
+// calls a month for the account and for one paper, and (free plan only, else null) papers in all.
+// The app enforces the free limit too, but an old copy of the app must not be a way around it.
 async function charge(storage, doc, pages, max, month) {
   const known = await storage.get(`doc:${doc}`);
   let used = 0;
   if (!known) {
     if (pages > max.pages) return { ok: false, why: 'long' };
     used = (await storage.get('month')) === month ? ((await storage.get('papers')) ?? 0) : 0;
+    if (max.lifetime != null && ((await storage.get('lifetime')) ?? 0) >= max.lifetime) return { ok: false, why: 'free' };
     if (used >= max.papers) return { ok: false, why: 'month' };
   }
   const thisMonth = (v) => (v?.month === month ? v.n : 0);
@@ -112,7 +115,7 @@ async function charge(storage, doc, pages, max, month) {
   const own = thisMonth(await storage.get(`calls:${doc}`));
   if (own >= max.perPaper) return { ok: false, why: 'repeat' };
   if (all >= max.calls) return { ok: false, why: 'calls' };
-  await storage.put({ calls: { month, n: all + 1 }, [`calls:${doc}`]: { month, n: own + 1 }, ...(!known && { month, papers: used + 1, [`doc:${doc}`]: true }) });
+  await storage.put({ calls: { month, n: all + 1 }, [`calls:${doc}`]: { month, n: own + 1 }, ...(!known && { month, papers: used + 1, lifetime: ((await storage.get('lifetime')) ?? 0) + 1, [`doc:${doc}`]: true }) });
   return { ok: true, charged: !known };
 }
 
@@ -120,6 +123,7 @@ async function charge(storage, doc, pages, max, month) {
 // shortcut: a second call for the same new document, made while the first was still failing, stays free.
 async function refund(storage, doc, month) {
   if (!(await storage.delete(`doc:${doc}`))) return;
+  await storage.put('lifetime', Math.max(0, ((await storage.get('lifetime')) ?? 0) - 1));
   if ((await storage.get('month')) === month) await storage.put('papers', Math.max(0, ((await storage.get('papers')) ?? 0) - 1));
 }
 
@@ -157,7 +161,11 @@ async function signedInUser(request) {
   if (res.status === 401 || res.status === 403) return null;
   if (!res.ok) throw new Error(`sign-in check failed: HTTP ${res.status}`);
   const user = await res.json();
-  return typeof user?.id === 'string' ? { id: user.id, email: user.email } : null;
+  if (typeof user?.id !== 'string') return null;
+  // Pro (a Margin plan) gets the part of the day kept for it. If the check fails, the account is treated as free.
+  const plans = await fetch(`${SUPABASE}/rest/v1/rpc/my_plans`, { method: 'POST', headers: { apikey: SUPABASE_KEY, authorization: auth, 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(5e3) })
+    .then((r) => (r.ok ? r.json() : []), () => []);
+  return { id: user.id, email: user.email, pro: Array.isArray(plans) && plans.some((p) => p.product === 'margin') };
 }
 
 // One day's count per account, scrambled so the stored key is not the account id.
@@ -166,6 +174,7 @@ const visitor = (userId, day) => sha256(`${day}|${userId}`);
 // The wording and values for each reason charge() gives.
 const REFUSALS = {
   long: (pages, max) => ['Pages in this paper: {pages}. One paper can have up to {max} pages, so try a shorter file or split it.', { pages, max: max.pages }],
+  free: (pages, max) => ['The free plan includes {max} papers. Margin Pro has no such limit.', { max: max.lifetime }],
   month: (pages, max) => ['You have reached this month’s limit of {max} new papers. It starts again on the 1st.', { max: max.papers }],
   repeat: () => ['This paper has reached its limit for this month. It starts again on the 1st.', {}],
   calls: () => ['You have reached this month’s limit for writing lessons. It starts again on the 1st.', {}],
@@ -203,7 +212,7 @@ const reply = (status, body) => Response.json(body, { status, headers: { 'cache-
 
 // `limit(who)` resolves to true when today still has room for this account. `signedIn(request)`
 // gives the account, or null when the sign-in is missing or has ended. `quota(key)` gives that
-// account's monthly papers: { max: { papers, pages }, charge(doc, pages), refund(doc) }.
+// account's papers: quota(key, pro) gives { max: { papers, pages, lifetime }, charge(doc, pages), refund(doc) }.
 async function handle(request, env, limit, quota, signedIn = signedInUser) {
   const { pathname } = new URL(request.url);
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
@@ -216,7 +225,7 @@ async function handle(request, env, limit, quota, signedIn = signedInUser) {
     const body = await readBody(request);
     const job = plan(pathname, body ?? {});
     if (!job) return new Response(null, { status: 404 });
-    if (!(await limit(await visitor(user.id, new Date().toISOString().slice(0, 10))))) {
+    if (!(await limit(await visitor(user.id, new Date().toISOString().slice(0, 10)), user.pro === true))) {
       throw new ai.MarginError('LIMIT', 'Margin’s AI has reached its limit for today. Try again tomorrow.');
     }
     ai.configure('anthropic', env.ANTHROPIC_API_KEY);
@@ -225,7 +234,7 @@ async function handle(request, env, limit, quota, signedIn = signedInUser) {
       const tokens = await ai.countTokens(job.doc);
       if (tokens > MAX_DOC_TOKENS) throw tooBig();
       // Every call that carries a document must have paid for it, so /v1/level is no way around.
-      const account = quota(await accountKey(user));
+      const account = quota(await accountKey(user), user.pro === true);
       const key = await documentKey(job.doc);
       const pages = countPages(job.doc, tokens);
       const taken = await account.charge(key, pages);

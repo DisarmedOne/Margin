@@ -240,6 +240,14 @@ language sql stable security definer set search_path = '' as $$
   from public.plan_access(auth.uid()) a
 $$;
 
+-- The caller's own paid subscriptions, for the account page and for the website's check before it asks
+-- Paddle for a manage or cancel link.
+create or replace function public.my_subscriptions() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'products', s.products, 'status', s.status, 'paidUntil', s.paid_until, 'renews', s.renews) order by s.occurred_at desc, s.id), '[]'::jsonb)
+  from public.paid_subscriptions s where s.user_id = auth.uid()
+$$;
+
 -- replaces the one in papers.sql, so a paid Margin plan lifts the limit too (run this file after that one)
 create or replace function public.paper_is_unlimited() returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -824,7 +832,7 @@ end $$;
 revoke all on function
   public.admin_require(boolean, boolean), public.admin_note(uuid, text, uuid, text), public.admin_target(uuid),
   public.admin_watch_record(text, text), public.plan_access(uuid), public.paid_block_delete(), public.paddle_event(text, text), public.auto_mail_queue(), public.auto_mail_take(bigint, text), public.auto_mail_done(bigint, text, boolean),
-  public.admin_status(), public.my_plans(), public.admin_overview(), public.admin_users(text, text, integer, uuid),
+  public.admin_status(), public.my_plans(), public.my_subscriptions(), public.admin_overview(), public.admin_users(text, text, integer, uuid),
   public.admin_admins(), public.admin_groups(text, integer), public.admin_activity(integer),
   public.admin_plan_set(uuid, text[], timestamptz, text), public.admin_plan_remove(uuid, text), public.admin_papers_reset(uuid),
   public.admin_sign_out(uuid), public.admin_suspend(uuid, boolean, text), public.admin_delete_user(uuid, text),
@@ -832,7 +840,7 @@ revoke all on function
   public.admin_mail_start(text, text, uuid, bigint), public.admin_mail_done(bigint, boolean), public.admin_draft_discard(bigint)
 from public, anon, authenticated;
 grant execute on function
-  public.admin_status(), public.my_plans(), public.admin_overview(), public.admin_users(text, text, integer, uuid),
+  public.admin_status(), public.my_plans(), public.my_subscriptions(), public.admin_overview(), public.admin_users(text, text, integer, uuid),
   public.admin_admins(), public.admin_groups(text, integer), public.admin_activity(integer),
   public.admin_plan_set(uuid, text[], timestamptz, text), public.admin_plan_remove(uuid, text), public.admin_papers_reset(uuid),
   public.admin_sign_out(uuid), public.admin_suspend(uuid, boolean, text), public.admin_delete_user(uuid, text),
