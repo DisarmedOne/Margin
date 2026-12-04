@@ -14,19 +14,7 @@ function Invoke-Setup($exe, $options) {
 }
 function Assert($ok, $what) { if (-not $ok) { throw "Failed: $what" }; "ok: $what" }
 
-# Copies already out there came from the plain installer of 1.5.2, so first move one of those over.
-$plain = Join-Path $env:RUNNER_TEMP 'margin-plain-1.5.2.exe'
-Invoke-WebRequest 'https://github.com/DisarmedOne/Margin/releases/download/v1.5.2/Margin-Setup-1.5.2.exe' -OutFile $plain
-Invoke-Setup $plain '/S'
-function Get-MarginEntries { @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' | Where-Object { $_.GetValue('DisplayName') -like 'Margin*' }) }
-$old = (Get-MarginEntries)[0]
-$oldDir = Split-Path ($old.GetValue('UninstallString') -replace '^"([^"]+)".*', '$1')
-Invoke-Setup $setup '--updated', '/S'
-Assert (Test-Path "$oldDir\resources\app-update.yml") 'moving from the plain installer updates in the same folder'
-Assert ((Get-MarginEntries).Count -eq 1 -and (Test-Path $key)) 'only one installed-apps entry remains'
-Invoke-Setup "$oldDir\Uninstall Margin.exe" '--uninstall', '/S'
-foreach ($i in 1..60) { if (-not (Test-Path $oldDir) -and -not (Test-Path $key)) { break }; Start-Sleep 1 }
-
+# The old plain 1.5.2 installer is no longer published, so that migration is not tested here.
 Invoke-Setup $setup '/S'
 Assert (Test-Path "$dir\Margin.exe") 'fresh install puts the app in place'
 Assert (Test-Path "$dir\resources\app-update.yml") 'the app knows where to find updates'
