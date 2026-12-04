@@ -93,10 +93,14 @@
   const bankQs = [1, 2, 3].map((n) => ({ id: 'mock-' + n, topic: n < 3 ? 'Standpunt en argument' : 'Drogredenen', difficulty: n, prompt: 'Welke zin is een standpunt? (vraag ' + n + ')', passage: n === 2 ? 'Huiswerk moet worden afgeschaft op de basisschool. Kinderen zijn moe en hebben tijd nodig om te spelen.' : undefined, options: ['De school begint om half negen.', 'De school zou later moeten beginnen.', 'Er zitten 800 leerlingen op school.', 'Veel leerlingen komen op de fiets.'], answer: 1, explanation: 'Een standpunt is een mening of oproep. De andere zinnen zijn feiten.', source: 'Oefenvraag in de stijl van het centraal examen HAVO Nederlands' }));
   const bankDone = {};
   window.margin = {
-    bankIndex: async () => ok([
-      { id: 'havo-nl-argumentatie', title: 'HAVO Dutch: argumentation and fallacies', description: 'Standpunten, argumenten en drogredenen herkennen.', filters: { Country: ['Netherlands'], Stage: ['High school'], Level: ['HAVO'], Subject: ['Dutch'], Skill: ['Reading'] }, count: 20, tried: Object.keys(bankDone).length },
-      { id: 'vwo-en', title: 'VWO English: reading', description: 'Reading short texts.', filters: { Country: ['Netherlands'], Stage: ['High school'], Level: ['VWO'], Subject: ['English'], Skill: ['Reading'] }, count: 10, tried: 0 },
-    ]),
+    bankIndex: async () => ok({
+      groups: { country: { en: 'Country', nl: 'Land' }, level: { en: 'Level', nl: 'Niveau' }, subject: { en: 'Subject', nl: 'Vak' } },
+      values: { netherlands: { en: 'Netherlands', nl: 'Nederland' }, havo: { en: 'HAVO', nl: 'HAVO' }, vwo: { en: 'VWO', nl: 'VWO' }, dutch: { en: 'Dutch', nl: 'Nederlands' }, english: { en: 'English', nl: 'Engels' } },
+      exams: [
+        { id: 'havo-nl', title: { en: 'HAVO Dutch', nl: 'HAVO Nederlands' }, description: { en: 'Practice questions by part.', nl: 'Oefenvragen per onderdeel.' }, filters: { country: ['netherlands'], level: ['havo'], subject: ['dutch'] }, count: 20, sets: [{ id: 'c1', file: 'c1.json', title: { en: 'Argumentation and fallacies', nl: 'Argumentatie en drogredenen' }, description: { en: 'Standpoints and fallacies.', nl: 'Standpunten en drogredenen.' }, count: 12 }, { id: 'c2', file: 'c2.json', title: { en: 'Reading texts', nl: 'Teksten lezen' }, description: { en: 'Short texts.', nl: 'Korte teksten.' }, count: 8 }] },
+        { id: 'vwo-en', title: { en: 'VWO English' }, description: { en: 'Reading.' }, filters: { country: ['netherlands'], level: ['vwo'], subject: ['english'] }, count: 10, sets: [{ id: 'e1', file: 'e1.json', title: { en: 'Reading' }, description: {}, count: 10 }] },
+      ],
+    }),
     bankNext: async () => ok({ questions: bankQs.filter((x) => !bankDone[x.id]), topics: [], summary: { total: 3, tried: Object.keys(bankDone).length, mastered: 0 } }),
     bankAnswer: async (id, qid) => { bankDone[qid] = 1; return ok(null); },
     boot: async () => ok({ account: new URLSearchParams(location.search).get('auth') === '0' ? null : { email: 'reader@example.com' }, version: '1.8.0', languages: { en: 'English', es: 'Spanish', fr: 'French', de: 'German', nl: 'Dutch', pt: 'Portuguese', it: 'Italian', ru: 'Russian', zh: 'Simplified Chinese', ja: 'Japanese', ko: 'Korean', ar: 'Arabic', hi: 'Hindi', tr: 'Turkish', pl: 'Polish' }, settings: mockSettings = { reviewSize: 30, prepareAhead: true, language: new URLSearchParams(location.search).get('lang') || 'en', dailyGoal: 60, readingSize: 'm', confidence: new URLSearchParams(location.search).get('conf') !== '0', autoContinue: new URLSearchParams(location.search).get('auto') === '1', levelLength: 'standard', sound: false, motion: 'full', theme: new URLSearchParams(location.search).get('t') || 'system' }, profile, papers }),

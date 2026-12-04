@@ -42,3 +42,17 @@ test('summary counts tried and mastered', () => {
   const qs = [q('a1'), q('a2'), q('a3')];
   assert.deepEqual(summary(qs, { a1: { box: 4 }, a2: { box: 1 } }), { total: 3, tried: 2, mastered: 1 });
 });
+
+test('cleanIndex keeps exams with chapters and drops anything odd', () => {
+  const { cleanIndex, name } = require('./bank');
+  assert.deepEqual(name({ en: 'A', nl: 'B', xx1: 'bad' }), { en: 'A', nl: 'B' });
+  assert.equal(name({ nl: 'only dutch' }), null);
+  const ok = { id: 'havo-nl', title: { en: 'HAVO Dutch', nl: 'HAVO Nederlands' }, filters: { level: ['havo', 'Bad Value'] }, sets: [{ id: 'c1', file: 'c1.json', title: { en: 'One' }, count: 5 }, { id: 'c2', file: '../x.json', title: { en: 'Two' } }] };
+  const out = cleanIndex({ groups: { level: { en: 'Level', nl: 'Niveau' } }, values: { havo: 'HAVO' }, exams: [ok, { id: 'no-sets', title: { en: 'X' }, sets: [] }, null] });
+  assert.equal(out.exams.length, 1);
+  assert.deepEqual(out.exams[0].sets.map((s) => s.id), ['c1']);
+  assert.deepEqual(out.exams[0].filters.level, ['havo']);
+  assert.equal(out.exams[0].count, 5);
+  assert.deepEqual(out.values.havo, { en: 'HAVO' });
+  assert.deepEqual(cleanIndex(null), { groups: {}, values: {}, exams: [] });
+});

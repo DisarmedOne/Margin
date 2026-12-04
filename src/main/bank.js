@@ -28,6 +28,32 @@ function cleanSet(set) {
   return (Array.isArray(set?.questions) ? set.questions : []).map(clean).filter((q) => q && !seen.has(q.id) && seen.add(q.id));
 }
 
+// A name that may be shown in several languages: { en: '...', nl: '...' }. English is required.
+function name(v, max = 120) {
+  if (typeof v === 'string') v = { en: v };
+  if (!v || typeof v !== 'object') return null;
+  const out = {};
+  for (const [k, s] of Object.entries(v)) if (/^[a-z]{2}$/.test(k) && typeof s === 'string' && s.trim() && s.length <= max * 3) out[k] = s.trim().slice(0, max);
+  return out.en ? out : null;
+}
+
+// The list of exams the app downloads, reduced to what it can show. Anything unexpected is dropped.
+function cleanIndex(index) {
+  const key = (s) => typeof s === 'string' && /^[a-z0-9-]{1,40}$/.test(s);
+  const dict = (obj) => Object.fromEntries(Object.entries(obj && typeof obj === 'object' ? obj : {}).filter(([k, v]) => key(k) && name(v)).map(([k, v]) => [k, name(v)]));
+  const exams = (Array.isArray(index?.exams) ? index.exams : [])
+    .map((e) => {
+      const sets = (Array.isArray(e?.sets) ? e.sets : [])
+        .filter((s) => key(s?.id) && /^[a-z0-9-]{1,60}\.json$/.test(s.file) && name(s.title))
+        .map((s) => ({ id: s.id, file: s.file, title: name(s.title), description: name(s.description, 300) ?? {}, count: Number(s.count) || 0 }));
+      if (!key(e?.id) || !name(e.title) || !sets.length) return null;
+      const filters = Object.fromEntries(Object.entries(e.filters && typeof e.filters === 'object' ? e.filters : {}).filter(([g, v]) => key(g) && Array.isArray(v)).map(([g, v]) => [g, v.filter(key)]));
+      return { id: e.id, title: name(e.title), description: name(e.description, 300) ?? {}, filters, count: sets.reduce((n, s) => n + s.count, 0), sets };
+    })
+    .filter(Boolean);
+  return { groups: dict(index?.groups), values: dict(index?.values), exams };
+}
+
 // Records an answer: right moves the question up a box, wrong sends it back to box 0.
 function record(entry, correct, now = Date.now()) {
   const e = entry ?? { box: 0, seen: 0, right: 0, last: 0 };
@@ -75,4 +101,4 @@ function summary(questions, progress) {
   return { total: questions.length, tried, mastered };
 }
 
-module.exports = { clean, cleanSet, record, mastery, pick, summary, REST };
+module.exports = { clean, cleanSet, cleanIndex, name, record, mastery, pick, summary, REST };

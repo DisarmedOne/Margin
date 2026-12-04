@@ -679,7 +679,7 @@ async function accountSignOut() {
 const BANK_URL = process.env.MARGIN_BANK_URL || 'https://steelfable.com/bank/';
 const bankCache = new Map();
 async function bankFile(name) {
-  if (!/^[a-z0-9-]{1,60}.json$/.test(name)) throw new Error('bad bank file');
+  if (!/^[a-z0-9-]{1,60}\.json$/.test(name)) throw new Error('bad bank file');
   const disk = path.join(store.root(), 'bank', name);
   try {
     const res = await fetch(BANK_URL + name, { signal: AbortSignal.timeout(15e3) });
@@ -697,11 +697,14 @@ async function bankFile(name) {
     }
   }
 }
-async function bankSet(id) {
-  const index = await bankFile('index.json');
-  const entry = (Array.isArray(index?.sets) ? index.sets : []).find((s) => s?.id === id);
-  if (!entry) throw new Error('unknown set');
-  return bank.cleanSet(await bankFile(entry.file));
+// One chapter's questions, or every chapter of an exam. Each question carries the chapter it came from.
+async function bankQuestions(id) {
+  const { exams } = bank.cleanIndex(await bankFile('index.json'));
+  const exam = exams.find((x) => x.id === id);
+  const chapters = exam ? exam.sets : exams.flatMap((x) => x.sets).filter((x) => x.id === id);
+  if (!chapters.length) throw new Error('unknown set');
+  const loaded = await Promise.all(chapters.map(async (c) => bank.cleanSet(await bankFile(c.file)).map((q) => ({ ...q, set: c.id }))));
+  return loaded.flat();
 }
 
 // ---------- IPC ----------
@@ -816,16 +819,11 @@ function registerIpc() {
     const lv = paper.levels[index];
     return remote.grade({ chapter: paper.outline.chapters[index], keyPoints: lv.teachBack.keyPoints, prompt, answer: String(answer).slice(0, 4000) });
   });
-  handle('bank:index', async () => {
-    const index = await bankFile('index.json');
-    const progress = S().bank ?? {};
-    return (Array.isArray(index?.sets) ? index.sets : [])
-      .filter((s) => typeof s?.id === 'string' && typeof s.title === 'string' && /^[a-z0-9-]{1,60}.json$/.test(s.file))
-      .map((s) => ({ id: s.id, title: s.title.slice(0, 120), description: String(s.description ?? '').slice(0, 300), filters: s.filters && typeof s.filters === 'object' ? s.filters : {}, count: Number(s.count) || 0, tried: Object.keys(progress[s.id] ?? {}).length }));
-  });
+  handle('bank:index', async () => bank.cleanIndex(await bankFile('index.json')));
   handle('bank:next', async (id, topic) => {
-    const questions = await bankSet(id);
-    const progress = (S().bank ?? {})[id] ?? {};
+    const questions = await bankQuestions(id);
+    // Progress is kept per chapter but looked up by question, so an exam shows what its chapters know.
+    const progress = Object.assign({}, ...Object.values(S().bank ?? {}));
     return {
       questions: bank.pick(questions, progress, { n: 10, topic: typeof topic === 'string' ? topic : null }),
       topics: [...new Set(questions.map((q) => q.topic))].map((t) => ({ topic: t, mastery: bank.mastery(questions, progress, t) })),
