@@ -749,6 +749,7 @@ body.no-sidebar .sidebar { display: none; }
 
 /* Search: practice bank */
 .bank-filters { display: grid; gap: var(--s3); margin: var(--s5) 0; }
+.bank-filters[hidden] { display: none; }
 .bank-group { display: grid; grid-template-columns: 110px 1fr; gap: var(--s3); align-items: baseline; }
 .bank-chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .chip { height: 30px; padding: 0 var(--s3); border: 1px solid var(--rule-strong); border-radius: var(--radius); background: transparent; color: var(--ink-2); font-size: 13px; cursor: pointer; }

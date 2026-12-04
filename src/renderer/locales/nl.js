@@ -681,4 +681,6 @@ export default {
   'Thanks. We will check this question.': 'Bedankt. We kijken naar deze vraag.',
   'Reported': 'Gemeld',
   'Report a mistake': 'Meld een fout',
+  'Filters': 'Filters',
+  'Clear filters': 'Filters wissen',
 };

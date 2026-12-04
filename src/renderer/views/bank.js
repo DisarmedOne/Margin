@@ -10,6 +10,7 @@ export default function bank(root, S, ctx) {
   let index = null; // { groups, values, exams }
   const chosen = {}; // filter group -> picked value
   let query = '';
+  let showFilters = false;
   let open = null; // the exam being looked at
   let run = null; // the practice in progress
 
@@ -30,6 +31,7 @@ export default function bank(root, S, ctx) {
   function groups() {
     const out = new Map();
     for (const e of index.exams) for (const [g, vs] of Object.entries(e.filters)) for (const v of vs) (out.get(g) ?? out.set(g, new Set()).get(g)).add(v);
+    for (const [g, vs] of out) if (vs.size < 2 || g === 'skill' || g === 'language') out.delete(g);
     return out;
   }
   const label = (v) => L(index.values[v]) || v;
@@ -54,7 +56,12 @@ export default function bank(root, S, ctx) {
     const input = h('input.input', { type: 'search', placeholder: t('Search, for example HAVO Dutch'), value: query, 'aria-label': t('Search'), style: 'font-family: var(--sans)' });
     const results = h('div.bank-results');
     const filters = h('div.bank-filters');
+    const toggle = h('button.btn.secondary');
     const draw = () => {
+      const active = Object.values(chosen).filter(Boolean).length;
+      toggle.replaceChildren(t('Filters') + (active ? ` · ${active}` : ''));
+      toggle.setAttribute('aria-expanded', showFilters ? 'true' : 'false');
+      filters.hidden = !showFilters;
       filters.replaceChildren(
         ...[...groups()].map(([g, values]) =>
           h(
@@ -69,6 +76,7 @@ export default function bank(root, S, ctx) {
           ),
         ),
       );
+      if (active) filters.append(h('button.btn.secondary.sm', { onclick: () => { for (const g in chosen) chosen[g] = null; draw(); } }, t('Clear filters')));
       const found = index.exams.filter(matches);
       results.replaceChildren(
         ...(found.length
@@ -88,7 +96,8 @@ export default function bank(root, S, ctx) {
       query = input.value;
       draw();
     });
-    page.append(h('div.field', { style: 'max-width: none' }, input), filters, results);
+    toggle.onclick = () => { showFilters = !showFilters; draw(); };
+    page.append(h('div.row', { style: 'align-items: stretch' }, h('div.field', { style: 'max-width: none; flex: 1' }, input), toggle), filters, results);
     draw();
   }
 
