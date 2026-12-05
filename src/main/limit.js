@@ -45,6 +45,7 @@ function client(getToken) {
     // After reading: take the place.
     async claim(key) {
       const r = await call('paper_claim', { p_fingerprint: key });
+      if (r.error === 'busy') throw new MarginError('BUSY', 'Too many new papers were added from this network today. Try again tomorrow.');
       if (r.error) throw full(r.max);
       return r;
     },

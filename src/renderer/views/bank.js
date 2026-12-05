@@ -209,6 +209,7 @@ export default function bank(root, S, ctx) {
   // Tells us a question is wrong. Needs an account; one report per question.
   const reported = new Set();
   function reportBtn(q) {
+    if (window.margin.noReport) return null; // the web version has no accounts to report from
     const done = reported.has(q.id);
     return h('button.btn.secondary', { disabled: done, onclick: async () => {
       try {

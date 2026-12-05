@@ -118,18 +118,38 @@ begin
   );
 end $$;
 
+-- New papers per network per day. Only a scrambled, day-specific form of the address is kept, for 2 days.
+-- A school shares one address, so the number is high: this stops scripts, not classrooms.
+create table if not exists public.paper_ip (
+  ip_key bytea not null,
+  at timestamptz not null default now()
+);
+create index if not exists paper_ip_key_at on public.paper_ip (ip_key, at);
+alter table public.paper_ip enable row level security;
+revoke all on public.paper_ip from anon, authenticated;
+
 -- Takes a place for a file that has been read. The same file never takes a second one.
 create or replace function public.paper_claim(p_fingerprint text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_me bytea := public.paper_me();
   v_paper bytea := public.paper_file_key(v_me, p_fingerprint);
+  v_ip text := btrim(split_part(coalesce(nullif(current_setting('request.headers', true), '')::json ->> 'x-forwarded-for', ''), ',', 1));
+  v_ip_key bytea;
 begin
   -- One claim at a time per address, so two at once cannot both take the last place.
   perform pg_advisory_xact_lock(hashtextextended(encode(v_me, 'hex'), 0));
   if not exists (select 1 from public.paper_usage where email_key = v_me and paper_key = v_paper) then
     if not public.paper_is_unlimited() and public.paper_count(v_me) >= public.paper_max() then
       return jsonb_build_object('error', 'full', 'used', public.paper_count(v_me), 'max', public.paper_max());
+    end if;
+    if v_ip <> '' and not public.paper_is_unlimited() then
+      v_ip_key := sha256(convert_to((select secret from public.paper_secret) || '|ip|' || v_ip || '|' || current_date::text, 'UTF8'));
+      delete from public.paper_ip where at < now() - interval '2 days';
+      if (select count(*) from public.paper_ip where ip_key = v_ip_key) >= 15 then
+        return jsonb_build_object('error', 'busy');
+      end if;
+      insert into public.paper_ip (ip_key) values (v_ip_key);
     end if;
     insert into public.paper_usage (email_key, paper_key) values (v_me, v_paper);
   end if;
