@@ -56,6 +56,10 @@ contextBridge.exposeInMainWorld('margin', {
   listCards: () => call('cards:list'),
   saveCard: (card) => call('cards:save', card),
   removeCard: (id) => call('cards:remove', id),
+  onSynced: (cb) => {
+    ipcRenderer.removeAllListeners('synced');
+    ipcRenderer.on('synced', () => cb());
+  },
   onOpenReview: (cb) => {
     ipcRenderer.removeAllListeners('open-review');
     ipcRenderer.on('open-review', () => cb());

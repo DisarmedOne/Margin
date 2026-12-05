@@ -72,6 +72,13 @@ test('bad requests, web pages and a used-up day never reach Anthropic', async ()
       assert.equal(await status(post('/v1/level', { doc, outline: { chapters: [] }, index: 0 })), 400);
       assert.equal(await status(post('/v1/outline', 'x'.repeat(MAX_BODY + 1))), 413);
       assert.equal(await status(post('/v1/grade', gradeJob, { origin: 'https://evil.example' })), 403);
+      assert.equal(await status(new Request('https://ai.test/v1/grade', { method: 'OPTIONS', headers: { origin: 'https://evil.example' } })), 405);
+      const pre = await handle(new Request('https://ai.test/v1/grade', { method: 'OPTIONS', headers: { origin: 'https://steelfable.com' } }), env, open, free, as);
+      assert.equal(pre.status, 204);
+      assert.equal(pre.headers.get('access-control-allow-origin'), 'https://steelfable.com');
+      const web = await handle(post('/v1/grade', 'not json', { origin: 'https://steelfable.com' }), env, open, free, as);
+      assert.equal(web.status, 400);
+      assert.equal(web.headers.get('access-control-allow-origin'), 'https://steelfable.com');
       assert.equal(counted, 0);
       const full = await handle(post('/v1/grade', gradeJob), env, async () => false, free, as);
       assert.equal(full.status, 429);

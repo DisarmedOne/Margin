@@ -59,6 +59,7 @@ function createWindow() {
     e.preventDefault();
     if (!input.isAutoRepeat) toggleFullScreen();
   });
+  win.on('focus', () => syncSoon(500));
   win.on('enter-full-screen', () => emit('fullscreen', true));
   win.on('leave-full-screen', () => emit('fullscreen', false));
   win.webContents.on('did-finish-load', () => emit('fullscreen', win.isFullScreen()));
@@ -368,7 +369,8 @@ async function saveCard(input) {
 async function removeCard(id) {
   if (S().cards.some((c) => c.id === id)) {
     S().cards = S().cards.filter((c) => c.id !== id);
-    if (!id.startsWith('own:')) S().removedCards.push(id);
+    if (id.startsWith('own:')) S().gone[id] = Date.now();
+    else S().removedCards.push(id);
     await store.save();
   }
   return deckView();
@@ -474,6 +476,7 @@ async function saveExam(input) {
 }
 
 async function removeExam(id) {
+  S().gone[id] = Date.now();
   S().exams = S().exams.filter((e) => e.id !== id);
   await store.save();
   return true;
@@ -513,6 +516,7 @@ async function saveAccount(r) {
   delete S().pro;
   S().account = { email: r.email, session: safeStorage.encryptString(JSON.stringify(r.session)).toString('base64') };
   await store.save();
+  syncSoon(1000);
   return publicAccount();
 }
 
@@ -594,6 +598,43 @@ const proOnly = (message, fn) => async (...args) => {
   if (await proLocked()) throw new ai.MarginError('PRO', message);
   return fn(...args);
 };
+
+// ---------- Keeping the account's copy in step (opt-in; syncrun.js, supabase/sync.sql) ----------
+const syncRun = require('./syncrun');
+let syncTimer = null;
+let syncing = null;
+let applying = false;
+const syncNow = () =>
+  (syncing ??= (async () => {
+    try {
+      if (!S().settings.sync || !S().account) return;
+      await syncRun.run({
+        rpc: async (name, args) => paperLimit.rpc(name, args, await accessToken()),
+        local: () => S(),
+        // The merged copy replaces this one, keeping the objects other code still holds (a paper being read).
+        apply: async (m) => {
+          applying = true;
+          Object.assign(S(), { profile: m.profile, cards: m.cards, removedCards: m.removedCards, exams: m.exams, gone: m.gone });
+          const have = new Map(S().papers.map((p) => [p.id, p]));
+          S().papers = [...m.papers.map((p) => (have.has(p.id) ? Object.assign(have.get(p.id), p) : p)), ...S().papers.filter((p) => p.status !== 'ready' && !(p.id in S().gone))];
+          await store.save();
+          applying = false;
+          emit('synced');
+        },
+      });
+    } catch {
+      /* the next change tries again */
+    } finally {
+      applying = false;
+      syncing = null;
+    }
+  })());
+function syncSoon(delay = 8e3) {
+  if (applying || !S()?.settings.sync || !S().account) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncNow, delay);
+}
+store.onSave = () => syncSoon();
 
 const groupsApi = studyGroups.client(accessToken, () => S().profile);
 const limitApi = paperLimit.client(accessToken);
@@ -721,8 +762,8 @@ function handle(channel, fn) {
 
 function registerIpc() {
   const publicSettings = () => {
-    const { sound, motion, theme, language, dailyGoal, readingSize, confidence, autoContinue, levelLength, reviewSize, prepareAhead, reminder } = S().settings;
-    return { sound, motion, theme, language, dailyGoal, readingSize, confidence, autoContinue, levelLength, reviewSize, prepareAhead, reminder };
+    const { sound, motion, theme, language, dailyGoal, readingSize, confidence, autoContinue, levelLength, reviewSize, prepareAhead, reminder, sync } = S().settings;
+    return { sound, motion, theme, language, dailyGoal, readingSize, confidence, autoContinue, levelLength, reviewSize, prepareAhead, reminder, sync };
   };
   handle('boot', () => ({
     settings: publicSettings(),
@@ -771,7 +812,7 @@ function registerIpc() {
     const allowed = {
       sound: 'boolean', motion: 'string', theme: 'string', language: 'string', dailyGoal: 'number',
       readingSize: 'string', confidence: 'boolean', autoContinue: 'boolean', levelLength: 'string',
-      reviewSize: 'number', prepareAhead: 'boolean', reminder: 'boolean',
+      reviewSize: 'number', prepareAhead: 'boolean', reminder: 'boolean', sync: 'boolean',
     };
     for (const [k, v] of Object.entries(patch)) if (typeof v === allowed[k]) S().settings[k] = v;
     if ('motion' in patch) S().settings.motionChosen = true;
@@ -780,6 +821,9 @@ function registerIpc() {
     S().settings.dailyGoal = Math.min(500, Math.max(10, Math.round(S().settings.dailyGoal) || 60));
     await store.save();
     paintTitleBar();
+    if (patch.sync === true) syncNow();
+    // Turning sync off removes the account's saved copy. If that cannot be reached, it stays until sync is turned off again.
+    if (patch.sync === false && S().account) paperLimit.rpc('sync_delete', {}, await accessToken()).catch(() => {});
     return publicSettings();
   });
   handle('papers:pick', async () => {
@@ -801,6 +845,7 @@ function registerIpc() {
   });
   handle('papers:remove', async (id) => {
     findPaper(id); // only a paper in the library may name a folder to delete
+    S().gone[id] = Date.now();
     S().papers = S().papers.filter((p) => p.id !== id);
     S().cards = S().cards.filter((c) => c.paperId !== id);
     S().removedCards = S().removedCards.filter((c) => !c.startsWith(`${id}:`));
@@ -879,6 +924,7 @@ function registerIpc() {
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   await store.load();
+  syncSoon(3000);
   await countLibrary();
   const st = S().settings;
   remote.setOptions(() => ({ language: S().settings.language, length: S().settings.levelLength }));

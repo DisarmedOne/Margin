@@ -208,16 +208,25 @@ function publicError(e) {
 }
 const STATUS = { SIGNIN: 401, LIMIT: 429, PAGES: 429, RATE: 429, TOO_BIG: 413, BAD_REQUEST: 400, REFUSAL: 422, INCOMPLETE: 502 };
 
-const reply = (status, body) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+// Only Margin's own web app may call this from a browser. The desktop app sends no Origin at all.
+const WEB_ORIGIN = 'https://steelfable.com';
+const cors = (request) =>
+  request.headers.get('origin') === WEB_ORIGIN
+    ? { 'access-control-allow-origin': WEB_ORIGIN, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST', 'access-control-max-age': '86400', vary: 'origin' }
+    : {};
+
+const reply = (status, body, extra = {}) => Response.json(body, { status, headers: { 'cache-control': 'no-store', ...extra } });
 
 // `limit(who)` resolves to true when today still has room for this account. `signedIn(request)`
 // gives the account, or null when the sign-in is missing or has ended. `quota(key)` gives that
 // account's papers: quota(key, pro) gives { max: { papers, pages, lifetime }, charge(doc, pages), refund(doc) }.
 async function handle(request, env, limit, quota, signedIn = signedInUser) {
   const { pathname } = new URL(request.url);
+  const origin = cors(request);
+  if (request.method === 'OPTIONS' && origin['access-control-allow-origin']) return new Response(null, { status: 204, headers: origin });
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
-  // Web pages may not use this: browsers always send Origin, and the desktop app never does.
-  if (request.headers.get('origin')) return new Response(null, { status: 403 });
+  // Other web pages may not use this: browsers always send Origin, and the desktop app never does.
+  if (request.headers.get('origin') && !origin['access-control-allow-origin']) return new Response(null, { status: 403 });
   try {
     if (!env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set');
     const user = await signedIn(request);
@@ -246,7 +255,7 @@ async function handle(request, env, limit, quota, signedIn = signedInUser) {
     ai.setLanguage(ai.LANGUAGES[body.language] ? body.language : 'en');
     ai.setLevelLength(body.length);
     try {
-      return reply(200, { result: await job.run() });
+      return reply(200, { result: await job.run() }, origin);
     } catch (e) {
       await paid?.();
       throw e;
@@ -255,7 +264,7 @@ async function handle(request, env, limit, quota, signedIn = signedInUser) {
     const error = publicError(e);
     // The log keeps the reason, never the paper or the answer.
     if (error.code === 'SERVER') console.error(pathname, e?.status ?? '', e?.message);
-    return reply(STATUS[error.code] ?? 503, { error });
+    return reply(STATUS[error.code] ?? 503, { error }, origin);
   }
 }
 

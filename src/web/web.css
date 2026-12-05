@@ -1,10 +1,15 @@
 /* The desktop layout has a fixed sidebar and a title bar; on a phone the sidebar becomes a top strip. */
-:root { --bar: 0px; }
 @media (max-width: 760px) {
+  :root { --bar: 0px; }
+  .titlebar { display: none; }
   .shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .sidebar { flex-direction: row; align-items: center; flex-wrap: wrap; gap: var(--s3); padding: var(--s3) var(--s4); border-right: 0; border-bottom: 1px solid var(--rule); }
-  .sidebar .nav { display: none; }
-  .sidebar .sidecard { margin: 0 0 0 auto; display: flex; align-items: center; gap: var(--s2); padding: 0; }
-  .sidebar .sidecard .field { max-width: 130px; }
+  .sidebar .nav { display: flex; flex-direction: row; width: 100%; overflow-x: auto; gap: var(--s2); }
+  .sidebar .nav button { flex: none; width: auto; }
+  .sidebar .sidecard { display: none; }
   .page { padding: var(--s5) var(--s4) var(--s8); }
+  .continue { grid-template-columns: minmax(0, 1fr); gap: var(--s5); padding: var(--s5); }
+  .continue .row { flex-wrap: wrap; }
+  .table th:nth-child(n+3), .table td:nth-child(n+3) { display: none; }
+  .pagehead { flex-wrap: wrap; gap: var(--s3); }
 }

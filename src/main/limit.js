@@ -104,4 +104,4 @@ function both(here, server) {
   };
 }
 
-module.exports = { FREE_PAPERS, client, local, both, fingerprint };
+module.exports = { FREE_PAPERS, client, local, both, fingerprint, rpc };

@@ -11,7 +11,7 @@ const fresh = () => ({
   settings: {
     sound: true, motion: 'full', theme: 'system', provider: 'anthropic', keys: {}, language: 'en', dailyGoal: 60,
     readingSize: 'm', confidence: true, autoContinue: false, levelLength: 'standard',
-    reviewSize: 30, prepareAhead: true, reminder: false,
+    reviewSize: 30, prepareAhead: true, reminder: false, sync: false,
   },
   profile: {
     xp: 0,
@@ -30,6 +30,8 @@ const fresh = () => ({
   guestPapers: [],
   lastReminder: null,
   exams: [],
+  // Ids of papers, cards and exams the learner deleted, with when: kept so syncing does not bring them back.
+  gone: {},
   // Practice bank progress: { [setId]: { [questionId]: { box, seen, right, last } } }
   bank: {},
 });
@@ -67,6 +69,7 @@ const store = {
 
   _queue: Promise.resolve(),
   save() {
+    this.onSave?.();
     // Serialise writes; write to a temp file then rename so a crash never leaves half a file.
     this._queue = this._queue.then(async () => {
       const tmp = `${file()}.tmp`;

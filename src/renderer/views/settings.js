@@ -263,6 +263,18 @@ export default function settings(root, S, ctx) {
           h('div', {}, h('button.btn.sm.secondary', { onclick: () => window.margin.openData() }, iconEl('folder'), t('Open data folder'))),
         ),
         row(
+          t('Sync across devices'),
+          S.account
+            ? t('Keeps your papers, lessons, flashcards and progress on your Steelfable account, so they follow you to Margin on the web and on your other computers. Papers you add on another device open there, but writing new levels from them needs the file on that device. Off: everything stays here.')
+            : t('Sign in to keep your papers and progress on your account.'),
+          S.account
+            ? seg('sync', [
+                [true, t('On')],
+                [false, t('Off')],
+              ])
+            : null,
+        ),
+        row(
           t('Model'),
           t('New levels are written by this model.'),
           h('p.num.small', { style: 'color: var(--ink)' }, 'Claude Haiku 5.5'),

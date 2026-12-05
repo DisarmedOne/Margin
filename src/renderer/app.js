@@ -336,6 +336,15 @@ async function boot() {
     else if (before?.status === 'reading' && p.status === 'error') toast(t('Could not read {file}.', { file: p.fileName }));
   });
 
+  // Papers or progress arrived from another device: show them, unless someone is in the middle of something.
+  window.margin.onSynced?.(async () => {
+    if (['level', 'exams', 'add', 'signin'].includes(S.route.name)) return;
+    const fresh = await api(window.margin.boot());
+    S.papers = fresh.papers;
+    S.profile = fresh.profile;
+    render();
+  });
+
   wireDragDrop();
   window.addEventListener('focus-change', renderSidebar);
   setInterval(() => {
