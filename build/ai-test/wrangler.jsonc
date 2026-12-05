@@ -1,0 +1,7 @@
+// For "wrangler dev" on this computer only. The AI itself runs at Cloudflare and counts toward the account's use.
+{
+  "name": "margin-ai-test",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "ai": { "binding": "AI" }
+}

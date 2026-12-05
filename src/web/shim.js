@@ -65,13 +65,13 @@ else if (!localStorage.getItem(STATE_KEY)) {
   if (guess) S.settings.language = guess;
 }
 
-// Signed in on another Steelfable web app: this one is signed in too. The reverse also holds.
+// The shared sign-in (session.js) decides who is signed in, on the website and in all three apps: signing in or out
+// anywhere does the same everywhere. This app's own copy never brings a sign-in back.
 {
   const shared = readSession();
-  if (shared && !S.account) S.account = { email: shared.email, session: shared.session };
-  else if (shared && S.account && shared.email === S.account.email) S.account.session = shared.session;
-  else if (S.account?.session) writeSession({ email: S.account.email, session: S.account.session });
-  else if (!shared) S.account = null;
+  if (!shared) S.account = null;
+  else if (S.account?.email === shared.email) S.account.session = shared.session;
+  else S.account = { email: shared.email, session: shared.session };
 }
 
 function save() {

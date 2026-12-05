@@ -19,3 +19,8 @@ export const writeSession = (value) => {
     /* storage blocked: signed in until the page closes */
   }
 };
+
+// Signed in or out in another tab: every open Steelfable page follows.
+addEventListener('storage', (e) => {
+  if (e.key === KEY) location.reload();
+});
