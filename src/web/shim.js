@@ -69,11 +69,27 @@ else if (!localStorage.getItem(STATE_KEY)) {
 // anywhere does the same everywhere. This app's own copy never brings a sign-in back.
 {
   const shared = readSession();
+  S.owner ??= S.account?.email?.toLowerCase();
   if (!shared) S.account = null;
   else if (S.account?.email === shared.email) S.account.session = shared.session;
   else S.account = { email: shared.email, session: shared.session };
+  claim();
 }
 
+// Papers, cards and progress belong to the account they were made on. When another account signs in on this browser,
+// the earlier account's copy is removed from here (it stays in that account's sync, if it was on).
+function claim() {
+  const mine = S.account?.email?.toLowerCase();
+  if (!mine) return false;
+  const owner = S.owner ?? mine;
+  S.owner = mine;
+  if (owner === mine) return false;
+  const keep = S.settings;
+  Object.assign(S, fresh(), { owner: mine, account: S.account, settings: { ...fresh().settings, language: keep.language, theme: keep.theme, sound: keep.sound, motion: keep.motion } });
+  localStorage.removeItem(BANK_KEY);
+  indexedDB.deleteDatabase('margin');
+  return true;
+}
 function save() {
   try {
     localStorage.setItem(STATE_KEY, JSON.stringify(S));
@@ -316,7 +332,9 @@ const sessionOf = (r) => ({ access_token: r.access_token, refresh_token: r.refre
     if (!claims.email || !back.get('refresh_token')) return;
     S.account = { email: claims.email, session: { access_token: access, refresh_token: back.get('refresh_token'), expires_at: Number(back.get('expires_at')) || claims.exp } };
     writeSession({ email: S.account.email, session: S.account.session });
+    const other = claim();
     save();
+    if (other) location.reload();
   } catch {
     /* a failed sign-in leaves the sign-in screen as it was */
   }
@@ -770,7 +788,9 @@ window.margin = {
     const r = await auth('verify', { type: 'email', email: address, token: digits });
     S.account = { email: r.user?.email ?? address, session: sessionOf(r) };
     writeSession({ email: S.account.email, session: S.account.session });
+    const other = claim();
     save();
+    if (other) location.reload();
     return publicAccount();
   }),
   signInWithGoogle: () => {
