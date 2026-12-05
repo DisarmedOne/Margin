@@ -104,6 +104,9 @@ body {
   user-select: none;
 }
 ::selection { background: var(--highlight); color: var(--ink); }
+/* a thin bar that is only a quiet line until you point at it, in place of the thick system one */
+* { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+*:hover { scrollbar-color: var(--rule-strong) transparent; }
 button, input, textarea, select { font: inherit; color: inherit; }
 p { margin: 0; }
 h1, h2, h3 { margin: 0; color: var(--ink); font-family: var(--serif); font-weight: 700; text-wrap: balance; }
