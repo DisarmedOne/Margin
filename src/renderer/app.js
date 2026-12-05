@@ -46,7 +46,9 @@ const ctx = {
   },
   // The first screen once signed in.
   enter() {
-    ctx.go({ name: 'library' });
+    // The website's links open a screen directly, e.g. /app/#review.
+    const wanted = location.hash.slice(1);
+    ctx.go({ name: ['library', 'review', 'bank', 'progress'].includes(wanted) ? wanted : 'library' });
   },
   async refreshProfile() {
     S.profile = await api(window.margin.profile());
