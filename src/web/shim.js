@@ -59,8 +59,9 @@ const S = (() => {
 const lang = localStorage.getItem('margin.lang');
 if (lang && LANGUAGES[lang] && !localStorage.getItem(STATE_KEY)) S.settings.language = lang;
 else if (!localStorage.getItem(STATE_KEY)) {
-  const guess = (navigator.language || 'en').slice(0, 2);
-  if (LANGUAGES[guess]) S.settings.language = guess;
+  // The first language in the browser's own list that Margin has; no location is looked up.
+  const guess = [...(navigator.languages?.length ? navigator.languages : [navigator.language])].map((l) => String(l).slice(0, 2).toLowerCase()).find((c) => LANGUAGES[c]);
+  if (guess) S.settings.language = guess;
 }
 
 function save() {
@@ -732,6 +733,10 @@ window.margin = {
     if (!LANGUAGES[S.settings.language]) S.settings.language = 'en';
     S.settings.dailyGoal = Math.min(500, Math.max(10, Math.round(S.settings.dailyGoal) || 60));
     save();
+    if (patch.language && S.account) {
+      S.accountLang = S.settings.language;
+      accessToken().then((bearer) => auth('user', { data: { language: S.settings.language } }, bearer, 'PUT')).catch(() => {});
+    }
     if (patch.sync === true) syncNow();
     if (patch.sync === false && S.account) rpc('sync_delete', {}).catch(() => {});
     return publicSettings();
@@ -785,6 +790,16 @@ window.margin = {
       if (name !== (saved.name ?? '') || email !== saved.email) {
         Object.assign(saved, { name, email });
         save();
+      }
+      // A language chosen on the account page, picked up once per change.
+      const chosen = found?.user_metadata?.language;
+      if (LANGUAGES[chosen] && chosen !== S.accountLang) {
+        S.accountLang = chosen;
+        if (chosen !== S.settings.language) {
+          S.settings.language = chosen;
+          save();
+          dispatchEvent(new Event('margin-language'));
+        }
       }
       return { state: 'ok', email, name, needsName: !name && !found?.user_metadata?.name_asked, plans: plan.describe(rows), unlimited: !!usage.unlimited };
     } catch (e) {

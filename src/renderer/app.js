@@ -5,6 +5,7 @@ import { askName } from './name-step.js';
 import { makeTopbar } from './topbar.js';
 import { h, iconEl, api, toast, setSound, plain, sound } from './ui.js';
 import { t, tn, setLang } from './i18n.js';
+import today from './views/today.js';
 import library from './views/library.js';
 import bank from './views/bank.js';
 import paper from './views/paper.js';
@@ -20,10 +21,10 @@ import { timer } from './focus.js';
 import groups from './views/groups.js';
 import cards from './views/cards.js';
 
-const views = { bank, add, practice, library, paper, level, review, progress, settings, exams, signin, groups, cards };
+const views = { today, bank, add, practice, library, paper, level, review, progress, settings, exams, signin, groups, cards };
 const FOCUS = new Set(['signin', 'level']);
 
-const S = { settings: null, profile: null, papers: [], languages: {}, route: { name: 'library' } };
+const S = { settings: null, profile: null, papers: [], languages: {}, route: { name: 'today' } };
 let cleanup = null;
 
 const todayXp = (p) => p?.daily?.[p.today] || 0;
@@ -48,7 +49,7 @@ const ctx = {
   enter() {
     // The website's links open a screen directly, e.g. /app/#review.
     const wanted = location.hash.slice(1);
-    ctx.go({ name: ['library', 'review', 'bank', 'progress'].includes(wanted) ? wanted : 'library' });
+    ctx.go({ name: ['today', 'library', 'review', 'bank', 'progress'].includes(wanted) ? wanted : 'today' });
   },
   async refreshProfile() {
     S.profile = await api(window.margin.profile());
@@ -100,7 +101,7 @@ const ctx = {
   },
 };
 
-const PAGES = { bank: 'Search', library: 'Library', add: 'Library', review: 'Review', cards: 'Review', exams: 'Exams', practice: 'Study tools', groups: 'Groups', progress: 'Progress', settings: 'Settings' };
+const PAGES = { today: 'Today', bank: 'Search', library: 'Library', add: 'Library', review: 'Review', cards: 'Review', exams: 'Exams', practice: 'Study tools', groups: 'Groups', progress: 'Progress', settings: 'Settings' };
 const pageTitle = (route) => {
   if (route.name === 'paper') {
     const paper = S.papers.find((p) => p.id === route.id);
@@ -201,6 +202,7 @@ function renderSidebar() {
     h(
       'nav.nav',
       { 'aria-label': t('Main') },
+      navItem('today', t('Today'), 'timer'),
       navItem('bank', t('Search'), 'search'),
       navItem('library', t('Library'), 'library'),
       navItem('review', t('Review'), 'review', p.due),
@@ -345,6 +347,12 @@ async function boot() {
     S.papers = fresh.papers;
     S.profile = fresh.profile;
     render();
+  });
+
+  // The language was changed on the account page (web only).
+  addEventListener('margin-language', async () => {
+    S.settings = (await api(window.margin.boot())).settings;
+    ctx.setLanguage(S.settings.language);
   });
 
   wireDragDrop();
