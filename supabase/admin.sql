@@ -564,6 +564,12 @@ begin
   values (p_source, v_mark, v_title, v_url, v_text, v_last is null);
   if v_last is null then return false; end if;
 
+  -- A newer change replaces the drafts still waiting for the same thing, so only the latest one is left to send.
+  update public.admin_drafts set status = 'discarded'
+   where status = 'waiting' and (
+     (v_kind = 'release' and sender = 'updates@steelfable.com' and reason like initcap(v_name) || ' %')
+     or (v_kind = 'page' and reason = v_title));
+
   -- A ready-made draft. Its [square brackets] have to be filled in or deleted before it can be sent.
   if v_kind = 'release' then
     insert into public.admin_drafts (sender, subject, body, reason) values ('updates@steelfable.com',

@@ -108,6 +108,8 @@ export const removeSynced = (app) => rpc('app_sync_delete', { p_app: app });
 // The switch in Settings and the timing. The choice is kept per device. `touch()` is called after progress is saved.
 export function syncControl({ app, local, apply, token }) {
   const flag = `${app}.sync`;
+  // Sync starts on for someone new, with no progress yet. Anyone who already used the app keeps what they chose (off unless they switched it on).
+  if (localStorage.getItem(flag) === null && !Object.keys(local()?.progress ?? {}).length) localStorage.setItem(flag, 'on');
   const on = () => localStorage.getItem(flag) === 'on';
   let timer = null;
   let running = null;

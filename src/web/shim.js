@@ -35,7 +35,7 @@ const offline = (name) => new MarginError('OFFLINE', 'Cannot reach {name}. Check
 const fresh = () => ({
   settings: {
     sound: true, motion: 'full', theme: 'system', language: 'en', dailyGoal: 60, readingSize: 'm', confidence: true,
-    autoContinue: false, levelLength: 'standard', reviewSize: 30, prepareAhead: true, reminder: false, sync: false,
+    autoContinue: false, levelLength: 'standard', reviewSize: 30, prepareAhead: true, reminder: false, sync: true,
   },
   profile: { xp: 0, streak: { count: 0, last: null }, answered: 0, correct: 0, levelsDone: 0, reviewsDone: 0, calibration: { guess: { n: 0, right: 0 }, fairly: { n: 0, right: 0 }, certain: { n: 0, right: 0 } }, daily: {} },
   papers: [],
