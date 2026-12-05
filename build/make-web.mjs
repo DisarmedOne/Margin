@@ -1,11 +1,12 @@
 // Builds the web version of Margin's Search into D:\Steelfable\website\app (served at steelfable.com/app/).
 // Run from D:\Margin:  node build/make-web.mjs
-import { cpSync, mkdirSync, rmSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const OUT = 'D:/Steelfable/website/app/';
 const R = 'src/renderer/';
-rmSync(OUT, { recursive: true, force: true });
+// Indent and Fluent's web versions are built into app/indent and app/fluent by their own builds.
+for (const name of existsSync(OUT) ? readdirSync(OUT) : []) if (!['indent', 'fluent'].includes(name)) rmSync(OUT + name, { recursive: true, force: true });
 mkdirSync(OUT + 'views', { recursive: true });
 // The whole desktop interface is reused; only the shim behind window.margin differs (src/web/shim.js).
 const copyDir = (from, to) => cpSync(from, to, { recursive: true });
@@ -13,7 +14,7 @@ for (const f of readdirSync(R).filter((n) => n.endsWith('.js') && n !== 'app.js'
 cpSync(R + 'styles.css', OUT + 'styles.css');
 copyDir(R + 'views', OUT + 'views');
 copyDir(R + 'locales', OUT + 'locales');
-for (const f of ['shim.js', 'web.css']) cpSync('src/web/' + f, OUT + f);
+for (const f of ['shim.js', 'session.js', 'apps.js', 'apps.css', 'web.css']) cpSync('src/web/' + f, OUT + f);
 
 // Edits to the desktop code for the browser. Each must still match, so a change to the desktop screens cannot slip past unnoticed.
 const patch = (text, edits) => edits.reduce((out, [from, to]) => {
@@ -22,9 +23,11 @@ const patch = (text, edits) => edits.reduce((out, [from, to]) => {
 }, text);
 writeFileSync(
   OUT + 'app.js',
-  patch(readFileSync(R + 'app.js', 'utf8'), [
+  patch(readFileSync(R + 'app.js', 'utf8').replace(/\r\n/g, '\n'), [
     ["h('span.ver', {}, 'v' + S.version)", "h('span.ver', {}, 'web')"],
+    ["import { t, tn, setLang } from './i18n.js';", "import { t, tn, setLang } from './i18n.js';\nimport { appSwitcher } from './apps.js';"],
     ["h('button.btn.sm', { type: 'button', onclick: () => window.margin.openPricing() }, t('Upgrade')),", "h('button.btn.sm', { type: 'button', onclick: () => window.margin.openPricing() }, t('Upgrade')),"],
+    ["t('No streak'),\n        ),\n      ),\n    ),\n  );\n}\n\nfunction wireDragDrop", "t('No streak'),\n        ),\n      ),\n    ),\n    appSwitcher('Margin'),\n  );\n}\n\nfunction wireDragDrop"],
   ]),
 );
 // On the web the data is in the browser, and there is no folder to open or update to install.
@@ -92,6 +95,7 @@ writeFileSync(
     <link rel="icon" href="/assets/favicon-margin.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="fonts.css" />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="apps.css" />
     <link rel="stylesheet" href="web.css" />
   </head>
   <body>

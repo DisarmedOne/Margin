@@ -1,0 +1,6 @@
+/* Steelfable app switcher (apps.js). */
+.sidebar .apps { margin-top: var(--s4); display: grid; gap: 2px; padding: 0 8px; }
+.sidebar .apps a { display: block; padding: 6px 8px; font-size: 13px; color: var(--ink-3); text-decoration: none; border-radius: 3px; }
+.sidebar .apps a:hover { background: var(--surface); color: var(--ink); }
+.sidebar .apps a[aria-current='page'] { color: var(--ink); font-weight: 600; pointer-events: none; }
+@media (max-width: 760px) { .sidebar .apps { display: none; } }

@@ -11,6 +11,7 @@ import groups from './groups-core.js';
 import paywall from './paywall-core.js';
 import syncrun from './syncrun-core.js';
 import { MarginError, PROJECT, KEY } from './shared.js';
+import { readSession, writeSession } from './session.js';
 
 const AI_URL = 'https://ai.steelfable.com';
 const BANK_URL = '/bank/';
@@ -62,6 +63,15 @@ else if (!localStorage.getItem(STATE_KEY)) {
   // The first language in the browser's own list that Margin has; no location is looked up.
   const guess = [...(navigator.languages?.length ? navigator.languages : [navigator.language])].map((l) => String(l).slice(0, 2).toLowerCase()).find((c) => LANGUAGES[c]);
   if (guess) S.settings.language = guess;
+}
+
+// Signed in on another Steelfable web app: this one is signed in too. The reverse also holds.
+{
+  const shared = readSession();
+  if (shared && !S.account) S.account = { email: shared.email, session: shared.session };
+  else if (shared && S.account && shared.email === S.account.email) S.account.session = shared.session;
+  else if (S.account?.session) writeSession({ email: S.account.email, session: S.account.session });
+  else if (!shared) S.account = null;
 }
 
 function save() {
@@ -305,6 +315,7 @@ const sessionOf = (r) => ({ access_token: r.access_token, refresh_token: r.refre
     const claims = JSON.parse(atob(access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     if (!claims.email || !back.get('refresh_token')) return;
     S.account = { email: claims.email, session: { access_token: access, refresh_token: back.get('refresh_token'), expires_at: Number(back.get('expires_at')) || claims.exp } };
+    writeSession({ email: S.account.email, session: S.account.session });
     save();
   } catch {
     /* a failed sign-in leaves the sign-in screen as it was */
@@ -317,11 +328,14 @@ let renewing = null;
 async function accessToken() {
   const saved = S.account;
   if (!saved) throw expired();
+  const shared = readSession();
+  if (shared?.email === saved.email) saved.session = shared.session; // another app may have renewed it
   const { session } = saved;
   if (session.expires_at * 1000 > Date.now() + 60e3) return session.access_token;
   renewing ??= (async () => {
     try {
       saved.session = sessionOf(await auth('token?grant_type=refresh_token', { refresh_token: session.refresh_token }));
+      writeSession({ email: saved.email, session: saved.session });
       save();
       return saved.session.access_token;
     } catch (e) {
@@ -755,6 +769,7 @@ window.margin = {
     if (!/^\d{6,10}$/.test(digits)) throw new MarginError('CODE', 'That code is wrong or has expired. Check it, or send a new one.');
     const r = await auth('verify', { type: 'email', email: address, token: digits });
     S.account = { email: r.user?.email ?? address, session: sessionOf(r) };
+    writeSession({ email: S.account.email, session: S.account.session });
     save();
     return publicAccount();
   }),
@@ -767,6 +782,7 @@ window.margin = {
   signOut: handle(async () => {
     const saved = S.account;
     S.account = null;
+    writeSession(null);
     save();
     try {
       const fresh = await auth('token?grant_type=refresh_token', { refresh_token: saved.session.refresh_token });
@@ -806,6 +822,7 @@ window.margin = {
       if (S.account !== saved) return { state: 'changed' };
       if (!e.ended) throw e;
       S.account = null;
+      writeSession(null);
       save();
       return { state: 'ended' };
     }
@@ -828,6 +845,7 @@ window.margin = {
     }
     if (result?.deleted !== true) throw new MarginError('SIGNIN', 'Could not delete your account. Try again in a minute.');
     S.account = null;
+    writeSession(null);
     save();
     return null;
   }),
