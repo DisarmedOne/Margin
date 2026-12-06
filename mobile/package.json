@@ -1,0 +1,11 @@
+{
+  "name": "margin-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Android (and later iOS) shell around the Margin web app at steelfable.com/app/",
+  "dependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/cli": "^9.1.0",
+    "@capacitor/core": "^9.1.0"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "appId": "com.steelfable.margin",
+  "appName": "Margin",
+  "webDir": "www",
+  "server": {
+    "url": "https://steelfable.com/app/",
+    "allowNavigation": ["steelfable.com", "*.steelfable.com", "xtptqrzjiqstyxuoglbq.supabase.co"]
+  },
+  "android": { "backgroundColor": "#0e0e0e" }
+}

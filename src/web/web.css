@@ -12,4 +12,7 @@
   .continue .row { flex-wrap: wrap; }
   .table th:nth-child(n+3), .table td:nth-child(n+3) { display: none; }
   .pagehead { flex-wrap: wrap; gap: var(--s3); }
+  .welcome { grid-template-columns: minmax(0, 1fr); }
+  .welcome .left { padding: var(--s6) var(--s4) var(--s6); }
+  .welcome .right { border-left: 0; border-top: 1px solid var(--rule); padding: var(--s6) var(--s4); }
 }
