@@ -259,7 +259,7 @@ export default function settings(root, S, ctx) {
   const aiRows = () => [
         row(
           t('Your data'),
-          t('Papers, levels and progress live in a folder on this computer. To write and grade lessons, your paper and written explanations are sent through Steelfable’s server to Anthropic, which makes the Claude AI.'),
+          t('Papers, levels and progress live in a folder on this computer. To write and grade lessons, your paper and written explanations are sent through Steelfable’s server to an AI service.'),
           h('div', {}, h('button.btn.sm.secondary', { onclick: () => window.margin.openData() }, iconEl('folder'), t('Open data folder'))),
         ),
         row(
@@ -273,11 +273,6 @@ export default function settings(root, S, ctx) {
                 [false, t('Off')],
               ])
             : null,
-        ),
-        row(
-          t('Model'),
-          t('New levels are written by this model.'),
-          h('p.num.small', { style: 'color: var(--ink)' }, 'Claude Haiku 5.5'),
         ),
         row(
           t('Prepare levels ahead'),

@@ -159,7 +159,7 @@ export default function signin(root, S, ctx) {
         h(
           'p.hint',
           { style: 'max-width: 52ch' },
-          `${t('Your papers and progress stay on this computer. To write lessons, your paper is sent to Steelfable’s server, then to Anthropic’s AI.')} `,
+          `${t('Your papers and progress stay on this computer. To write lessons, your paper is sent to Steelfable’s server, then to an AI service.')} `,
           h('button.link.quiet', { type: 'button', onclick: () => window.margin.openPrivacy() }, t('Privacy policy')),
         ),
       ),

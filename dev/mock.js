@@ -44,7 +44,7 @@
     ? [
         { id: 'p1', fileName: 'roediger-karpicke-2006.pdf', kind: 'pdf', addedAt: now - 3 * DAY, touchedAt: now - 3600e3, status: 'ready', outline, progress: { 0: { done: true, correct: 8, total: 9 }, 1: { done: true, correct: 6, total: 9 } }, levelsReady: ['0', '1', '2'] },
         { id: 'p2', fileName: 'attention-is-all-you-need.pdf', kind: 'pdf', addedAt: now - 40e3, startedAt: now - 23e3, status: 'reading', outline: null, progress: {}, levelsReady: [] },
-        { id: 'p3', fileName: 'scan_0042.pdf', kind: 'pdf', addedAt: now - 2 * DAY, status: 'error', error: 'Anthropic could not process this document.', outline: null, progress: {}, levelsReady: [] },
+        { id: 'p3', fileName: 'scan_0042.pdf', kind: 'pdf', addedAt: now - 2 * DAY, status: 'error', error: 'Margin could not process this document.', outline: null, progress: {}, levelsReady: [] },
         { id: 'p4', fileName: 'kahneman-tversky.pdf', kind: 'pdf', addedAt: now - 9 * DAY, touchedAt: now - 8 * DAY, status: 'ready', progress: { 0: { done: true, correct: 7, total: 9 }, 1: { done: true, correct: 9, total: 9 }, 2: { done: true, correct: 5, total: 9 }, 3: { done: true, correct: 8, total: 9 } }, levelsReady: [],
           outline: { ...outline, title: 'Judgment under uncertainty: heuristics and biases', authors: 'Amos Tversky, Daniel Kahneman', field: 'Behavioural economics', chapters: outline.chapters.slice(0, 4) } },
       ]

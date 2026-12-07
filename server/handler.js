@@ -15,7 +15,7 @@ const MAX_PARTS = 10;
 const SUPABASE = 'https://xtptqrzjiqstyxuoglbq.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_31IoDX-Xw8Y1EJvAHLccPg_xNmH83Aj';
 
-const bad = () => new ai.MarginError('BAD_REQUEST', '{name} could not process this document.', { name: 'Claude' });
+const bad = () => new ai.MarginError('BAD_REQUEST', '{name} could not process this document.', { name: 'Margin' });
 const tooBig = () => new ai.MarginError('TOO_BIG', 'This document is too long for one pass. Try a shorter file or split it.');
 
 const str = (v, max) => {

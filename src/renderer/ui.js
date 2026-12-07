@@ -1,8 +1,8 @@
 // Small DOM, text, icon and sound helpers shared by every view.
 import { t, tn, getLang } from './i18n.js';
 
-// The model that writes the levels, for status copy ("Claude is reading it").
-export const aiName = () => 'Claude';
+// Who the status copy says is working ("Margin is reading it").
+export const aiName = () => 'Margin';
 
 export function h(tag, attrs = {}, ...children) {
   const [name, ...classes] = tag.split('.');

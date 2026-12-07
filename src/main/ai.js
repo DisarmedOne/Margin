@@ -293,7 +293,7 @@ async function ask({ doc, task, schema, effort = 'medium' }) {
     output_config: { effort, format: betaZodOutputFormat(schema) },
   });
   if (res.stop_reason === 'refusal') {
-    throw new MarginError('REFUSAL', '{name} declined to work with this document.', { name: 'Claude' });
+    throw new MarginError('REFUSAL', '{name} declined to work with this document.', { name: 'Margin' });
   }
   if (res.stop_reason === 'max_tokens' || !res.parsed_output) {
     throw new MarginError('INCOMPLETE', 'The response came back incomplete. Try again.');
@@ -440,28 +440,28 @@ function friendly(e) {
     return err('BAD_REQUEST', '{name} could not process this request: {detail}', { name, detail: e.message });
   }
   if (e instanceof Anthropic.AuthenticationError) {
-    return err('AUTH', '{name} rejected the API key. Check that you copied the whole key, with no spaces.', { name: 'Anthropic' });
+    return err('AUTH', '{name} rejected the API key. Check that you copied the whole key, with no spaces.', { name: 'Margin' });
   }
   if (e instanceof Anthropic.PermissionDeniedError) {
-    return err('AUTH', '{name} rejected the API key. Check that you copied the whole key, with no spaces.', { name: 'Anthropic' });
+    return err('AUTH', '{name} rejected the API key. Check that you copied the whole key, with no spaces.', { name: 'Margin' });
   }
   if (e instanceof Anthropic.RateLimitError) {
-    return err('RATE', '{name} is rate-limiting this key. Wait a minute, then try again.', { name: 'Anthropic' });
+    return err('RATE', '{name} is rate-limiting this key. Wait a minute, then try again.', { name: 'Margin' });
   }
   if (e instanceof Anthropic.BadRequestError) {
     if (/credit|billing|balance/i.test(e.message)) {
-      return err('CREDIT', 'Your {name} account is out of credit or over its spending limit.', { name: 'Anthropic' });
+      return err('CREDIT', 'Your {name} account is out of credit or over its spending limit.', { name: 'Margin' });
     }
     if (/page|too large|too long|prompt is too long/i.test(e.message)) {
       return err('TOO_BIG', 'This document is too long for one pass. Try a shorter file or split it.');
     }
-    return err('BAD_REQUEST', '{name} could not process this document.', { name: 'Anthropic' });
+    return err('BAD_REQUEST', '{name} could not process this document.', { name: 'Margin' });
   }
   if (e instanceof Anthropic.APIConnectionError) {
-    return err('OFFLINE', 'Cannot reach {name}. Check your internet connection.', { name: 'Anthropic' });
+    return err('OFFLINE', 'Cannot reach {name}. Check your internet connection.', { name: 'Margin' });
   }
   if (e instanceof Anthropic.InternalServerError || (e instanceof Anthropic.APIError && e.status >= 500)) {
-    return err('SERVER', '{name} is having trouble right now. Try again in a minute.', { name: 'Anthropic' });
+    return err('SERVER', '{name} is having trouble right now. Try again in a minute.', { name: 'Margin' });
   }
   return e?.message ? { code: 'UNKNOWN', message: e.message } : err('UNKNOWN', 'Something went wrong.');
 }
