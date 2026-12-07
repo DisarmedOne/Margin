@@ -96,11 +96,11 @@
   const bankDone = {};
   window.margin = {
     bankIndex: async () => ok({
-      groups: { country: { en: 'Country', nl: 'Land' }, level: { en: 'Level', nl: 'Niveau' }, subject: { en: 'Subject', nl: 'Vak' } },
-      values: { netherlands: { en: 'Netherlands', nl: 'Nederland' }, havo: { en: 'HAVO', nl: 'HAVO' }, vwo: { en: 'VWO', nl: 'VWO' }, dutch: { en: 'Dutch', nl: 'Nederlands' }, english: { en: 'English', nl: 'Engels' } },
+      groups: { country: { en: 'Country', nl: 'Land' }, stage: { en: 'Stage' }, level: { en: 'Level', nl: 'Niveau' }, subject: { en: 'Subject', nl: 'Vak' } },
+      values: { netherlands: { en: 'Netherlands', nl: 'Nederland' }, 'high-school': { en: 'High school' }, havo: { en: 'HAVO', nl: 'HAVO' }, vwo: { en: 'VWO', nl: 'VWO' }, dutch: { en: 'Dutch', nl: 'Nederlands' }, english: { en: 'English', nl: 'Engels' } },
       exams: [
-        { id: 'havo-nl', title: { en: 'HAVO Dutch', nl: 'HAVO Nederlands' }, description: { en: 'Practice questions by part.', nl: 'Oefenvragen per onderdeel.' }, filters: { country: ['netherlands'], level: ['havo'], subject: ['dutch'] }, count: 20, sets: [{ id: 'c1', file: 'c1.json', title: { en: 'Argumentation and fallacies', nl: 'Argumentatie en drogredenen' }, description: { en: 'Standpoints and fallacies.', nl: 'Standpunten en drogredenen.' }, count: 12 }, { id: 'c2', file: 'c2.json', title: { en: 'Reading texts', nl: 'Teksten lezen' }, description: { en: 'Short texts.', nl: 'Korte teksten.' }, count: 8 }] },
-        { id: 'vwo-en', title: { en: 'VWO English' }, description: { en: 'Reading.' }, filters: { country: ['netherlands'], level: ['vwo'], subject: ['english'] }, count: 10, sets: [{ id: 'e1', file: 'e1.json', title: { en: 'Reading' }, description: {}, count: 10 }] },
+        { id: 'havo-nl', title: { en: 'HAVO Dutch', nl: 'HAVO Nederlands' }, description: { en: 'Practice questions by part.', nl: 'Oefenvragen per onderdeel.' }, filters: { country: ['netherlands'], stage: ['high-school'], level: ['havo'], subject: ['dutch'] }, count: 20, sets: [{ id: 'c1', file: 'c1.json', title: { en: 'Argumentation and fallacies', nl: 'Argumentatie en drogredenen' }, description: { en: 'Standpoints and fallacies.', nl: 'Standpunten en drogredenen.' }, count: 12 }, { id: 'c2', file: 'c2.json', title: { en: 'Reading texts', nl: 'Teksten lezen' }, description: { en: 'Short texts.', nl: 'Korte teksten.' }, count: 8 }] },
+        { id: 'vwo-en', title: { en: 'VWO English' }, description: { en: 'Reading.' }, filters: { country: ['netherlands'], stage: ['high-school'], level: ['vwo'], subject: ['english'] }, count: 10, sets: [{ id: 'e1', file: 'e1.json', title: { en: 'Reading' }, description: {}, count: 10 }] },
       ],
     }),
     bankNext: async () => ok({ questions: bankQs.filter((x) => !bankDone[x.id]), topics: [], summary: { total: 3, tried: Object.keys(bankDone).length, mastered: 0 } }),

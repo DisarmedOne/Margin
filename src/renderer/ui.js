@@ -91,6 +91,7 @@ export const icon = {
   retry: svg('<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'),
   search: svg('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>'),
   folder: svg('<path d="M3 6h7l2 2h9v11H3z"/>'),
+  bookmark: svg('<path d="M6 4h12v17l-6-4.5L6 21z"/>'),
 };
 
 export function iconEl(name, cls = '') {
