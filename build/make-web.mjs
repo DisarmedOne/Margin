@@ -26,7 +26,7 @@ writeFileSync(
   patch(readFileSync(R + 'app.js', 'utf8').replace(/\r\n/g, '\n'), [
     ["h('span.ver', {}, 'v' + S.version)", "h('span.ver', {}, 'web')"],
     ["import { t, tn, setLang } from './i18n.js';", "import { t, tn, setLang } from './i18n.js';\nimport { appSwitcher } from './apps.js';"],
-    ["h('button.btn.sm', { type: 'button', onclick: () => window.margin.openPricing() }, t('Upgrade')),", "h('button.btn.sm', { type: 'button', onclick: () => window.margin.openPricing() }, t('Upgrade')),"],
+    ["h('button.btn.sm.buy', { type: 'button', onclick: () => window.margin.openPricing() }, t('Upgrade')),", "h('button.btn.sm.buy', { type: 'button', onclick: () => window.margin.openPricing() }, t('Upgrade')),"],
     ["t('No streak'),\n        ),\n      ),\n    ),\n  );\n}\n\nfunction wireDragDrop", "t('No streak'),\n        ),\n      ),\n    ),\n    appSwitcher('Margin'),\n  );\n}\n\nfunction wireDragDrop"],
   ]),
 );

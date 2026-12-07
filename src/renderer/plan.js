@@ -51,7 +51,7 @@ export function planCard({ title, sync, gives, free, upgrade }) {
       h('p.plan-name', {}, t('Free plan')),
       h('p.small', {}, free),
       others.length ? dates(others) : null,
-      h('button.btn.sm', { type: 'button', onclick: upgrade }, t('Upgrade')),
+      h('button.btn.sm.buy', { type: 'button', onclick: upgrade }, t('Upgrade')),
     );
 
   let shown = '';

@@ -55,7 +55,7 @@ export default function practice(root, S, ctx) {
       dumpBox.replaceChildren(
         h('p.label', {}, t('Brain dump')),
         h('p.body', {}, t('The brain dump is part of Margin Pro.')),
-        h('div.row', {}, h('button.btn.secondary', { type: 'button', onclick: () => window.margin.openPricing() }, t('See plans'))),
+        h('div.row', {}, h('button.btn.secondary.buy', { type: 'button', onclick: () => window.margin.openPricing() }, t('See plans'))),
       );
       return;
     }

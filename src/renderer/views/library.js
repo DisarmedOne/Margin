@@ -80,7 +80,7 @@ function paperQuota() {
       h('p.h3', {}, t('{n} of {max} free papers used', { n: Math.min(used, max), max })),
       h('div.segments', { 'aria-hidden': 'true' }, Array.from({ length: max }, (_, i) => h(`i${i < used ? '.done' : ''}`))),
       h('p.small', {}, t('Removing a paper does not free its place.')),
-      h('div', {}, h('button.btn.sm.secondary', { type: 'button', onclick: () => window.margin.openPricing() }, t('Upgrade'))),
+      h('div', {}, h('button.btn.sm.secondary.buy', { type: 'button', onclick: () => window.margin.openPricing() }, t('Upgrade'))),
     );
     box.style.display = '';
   });

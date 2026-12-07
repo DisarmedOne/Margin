@@ -1,4 +1,4 @@
-import { h, iconEl, api, rich, plain, clock, sound, toast, aiName, tipRotator } from '../ui.js';
+import { h, iconEl, api, rich, plain, clock, sound, toast, aiName, tipRotator, reportAi } from '../ui.js';
 import { t, tn, getLang } from '../i18n.js';
 
 // English keys; translated where they are shown.
@@ -124,7 +124,7 @@ export default function level(root, S, ctx) {
   function show(...nodes) {
     // Each block of a step rises in a beat after the one before it.
     nodes.filter(Boolean).forEach((n, i) => n.style?.setProperty('--n', i));
-    body.replaceChildren(h('section.stage', {}, h('div.stack', {}, ...nodes)));
+    body.replaceChildren(h('section.stage', {}, h('div.stack', {}, ...nodes, reportAi(() => body.innerText))));
     root.scrollTop = 0;
   }
 

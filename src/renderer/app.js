@@ -233,7 +233,7 @@ function renderSidebar() {
               'div.plan',
               {},
               h('span.label', {}, t('Free plan')),
-              h('button.btn.sm', { type: 'button', onclick: () => window.margin.openPricing() }, t('Upgrade')),
+              h('button.btn.sm.buy', { type: 'button', onclick: () => window.margin.openPricing() }, t('Upgrade')),
             ),
       h(
         `div.goal${met ? '.met' : ''}`,

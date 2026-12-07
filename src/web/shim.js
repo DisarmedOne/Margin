@@ -772,6 +772,21 @@ const guardBank = (fn) => async (...args) => {
 };
 
 // ---------- window.margin ----------
+// Google Play does not allow an app to send people to another checkout: .store hides every .buy control.
+const inStore = !!window.Capacitor?.isNativePlatform?.();
+if (inStore) document.documentElement.classList.add('store');
+// Reports of AI-written content share the practice bank's table and its 20-a-day limit.
+async function reportAi(text) {
+  const note = String(text).trim().slice(0, 300);
+  let n = 5381;
+  for (const c of note) n = (n * 33 + c.codePointAt(0)) >>> 0;
+  const sent = await rpc('bank_report', { p_set: 'ai', p_question: `ai-${n.toString(36)}`, p_note: note }).catch((e) => {
+    if (e.code === 'SERVER') return false;
+    throw e;
+  });
+  if (!sent) throw new MarginError('WEB', 'Could not send the report. Write to support@steelfable.com.');
+  return true;
+}
 const never = () => Promise.resolve(fail(new MarginError('WEB', 'This is part of the Margin app.')));
 const open = (url) => () => (window.open(url, '_blank', 'noopener'), Promise.resolve(ok(null)));
 const settingTypes = { sound: 'boolean', sync: 'boolean', motion: 'string', theme: 'string', language: 'string', dailyGoal: 'number', readingSize: 'string', confidence: 'boolean', autoContinue: 'boolean', levelLength: 'string', reviewSize: 'number', prepareAhead: 'boolean', reminder: 'boolean' };
@@ -788,6 +803,7 @@ async function pickFiles() {
 
 window.margin = {
   isWeb: true,
+  reportAi: handle(reportAi),
   boot: handle(() => (syncSoon(1000), { settings: publicSettings(), profile: profileView(), papers: S.papers.map(publicPaper), languages: LANGUAGES, version: 'web', account: publicAccount() })),
   setSettings: handle((patch) => {
     for (const [k, v] of Object.entries(patch)) if (typeof v === settingTypes[k]) S.settings[k] = v;
@@ -1054,9 +1070,9 @@ window.margin = {
   onOpenReview: () => {},
   onFullScreen: () => {},
   toggleFullScreen: () => {},
-  openPricing: open('/pricing/'),
+  openPricing: inStore ? never : open('/pricing/'),
   openTerms: open('/terms/'),
   openPrivacy: open('/privacy/'),
-  openWebsite: open('/margin/'),
+  openWebsite: inStore ? never : open('/margin/'),
   openSupport: () => (location.href = 'mailto:support@steelfable.com'),
 };

@@ -1,4 +1,4 @@
-import { h, iconEl, api, when, sound, toast, plain } from '../ui.js';
+import { h, iconEl, api, when, sound, toast, plain, reportAi } from '../ui.js';
 import { t, tn } from '../i18n.js';
 
 const RATINGS = ['Again', 'Hard', 'Good', 'Easy'];
@@ -236,6 +236,7 @@ export default function review(root, S, ctx) {
         h('div.stack', { style: 'text-align: right; --gap: var(--s2)' }, createCards(), counter),
       ),
       host,
+      ...[reportAi(() => host.innerText)].filter(Boolean),
     );
 
     const draw = () => {

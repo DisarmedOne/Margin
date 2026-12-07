@@ -175,3 +175,19 @@ export async function api(promise) {
   }
   return r.data;
 }
+
+// Google Play asks for an in-app way to report AI-written content. Only the web build (which the Android app shows) has it.
+export function reportAi(text) {
+  if (!window.margin.reportAi) return null;
+  const btn = h('button.link.quiet', { type: 'button', onclick: async () => {
+    try {
+      await api(window.margin.reportAi(text()));
+      btn.textContent = t('Reported');
+      btn.disabled = true;
+      toast(t('Thanks. We will check this question.'));
+    } catch (e) {
+      toast(e.message);
+    }
+  } }, t('Report a mistake'));
+  return h('div', {}, btn);
+}

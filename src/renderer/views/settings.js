@@ -305,7 +305,8 @@ export default function settings(root, S, ctx) {
       t('Something broken or confusing? Write to {email}.', { email: 'support@steelfable.com' }),
       button(t('Email support'), () => window.margin.openSupport()),
     ),
-    row(t('Website'), t('News and downloads on steelfable.com.'), button(t('Open website'), () => window.margin.openWebsite())),
+    // The website sells Pro, so the Android app hides this row (web.css).
+    Object.assign(row(t('Website'), t('News and downloads on steelfable.com.'), button(t('Open website'), () => window.margin.openWebsite())), { className: 'setting buy' }),
     row(t('Privacy policy'), t('What Steelfable and Margin collect, and how to delete it.'), button(t('Privacy policy'), () => window.margin.openPrivacy())),
     h('p.small.num.muted', {}, `Margin ${S.version}`),
   ];

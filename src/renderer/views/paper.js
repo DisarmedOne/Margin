@@ -1,4 +1,4 @@
-import { h, iconEl, api, clock, toast, aiName, rich, plain, tipRotator } from '../ui.js';
+import { h, iconEl, api, clock, toast, aiName, rich, plain, tipRotator, reportAi } from '../ui.js';
 import { t } from '../i18n.js';
 import { nextChapter, doneCount, removeButton, paperError } from './library.js';
 
@@ -90,6 +90,7 @@ export default function paper(root, S, ctx) {
       h('p.small', {}, cur < 0 ? t('Every chapter finished. Replays still earn XP.') : t('Chapters unlock in order.')),
     ),
     route,
+    ...[reportAi(() => `${o.title}\n${o.oneLiner}\n${o.chapters.map((c) => c.summary).join('\n')}`)].filter(Boolean),
     h('div', { style: 'margin-top: var(--s7)' }, removeButton(p, ctx, t('Remove this paper'))),
   );
 }
