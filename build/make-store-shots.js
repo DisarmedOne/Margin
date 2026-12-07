@@ -5,11 +5,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const out = path.join(root, 'mobile/store');
+const out = process.argv[2] || path.join(root, 'mobile/store');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Clicks the first button whose text matches, so a renamed screen fails loudly instead of shooting the wrong one.
 const click = (re) => `(() => { const b = [...document.querySelectorAll('button')].find((x) => ${re}.test(x.textContent.trim())); if (!b) throw new Error('no button ' + ${re}); b.click(); })()`;
+const nav = (n) => `document.querySelectorAll('.nav button')[${n}].click()`;
+const every = { today: [], search: [nav(1)], library: [nav(2)], review: [nav(3)], exams: [nav(4)], tools: [nav(5)], groups: [nav(6)], progress: [nav(7)], settings: [nav(8)], paper: [nav(2), `document.querySelector('.continue .btn.secondary, .table tbody tr button, .table tbody tr').click()`], level: [nav(2), click(/^Continue/)] };
 const screens = {
   '1-today': [],
   '2-library': [click(/^Library/)],
@@ -23,7 +25,7 @@ app.whenReady().then(async () => {
   // DevTools emulation: a true 360x640 phone at 3x, however small the PC screen is.
   win.webContents.debugger.attach();
   const cdp = (cmd, args) => win.webContents.debugger.sendCommand(cmd, args);
-  for (const [name, steps] of Object.entries(screens)) {
+  for (const [name, steps] of Object.entries(process.argv[2] ? every : screens)) {
     await win.loadFile(path.join(root, 'dev/mock.html'), { query: { s: 'shots', t: 'light' } });
     win.webContents.setZoomFactor(1); // Electron remembers zoom per page between runs
     await cdp('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 3, mobile: false });
@@ -35,6 +37,7 @@ app.whenReady().then(async () => {
     for (const js of steps) { await win.webContents.executeJavaScript(js); await wait(2000); }
     fs.writeFileSync(path.join(out, `${name}.png`), Buffer.from((await cdp('Page.captureScreenshot', {})).data, 'base64'));
   }
+  if (process.argv[2]) return app.quit();
   // Feature graphic, drawn on the mock page so the app's own fonts are already loaded.
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1024, height: 500, deviceScaleFactor: 1, mobile: false });
   await win.webContents.executeJavaScript(`document.body.innerHTML = '<div style="position:fixed;inset:0;z-index:99;background:#f2efe7;color:#1a1917;padding:80px 88px;box-sizing:border-box">'

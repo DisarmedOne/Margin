@@ -1076,3 +1076,11 @@ window.margin = {
   openWebsite: inStore ? never : open('/margin/'),
   openSupport: () => (location.href = 'mailto:support@steelfable.com'),
 };
+
+// On a phone the bottom bar scrolls sideways, and it is redrawn on each screen: bring the current place back into view.
+const sidebar = document.getElementById('sidebar');
+if (sidebar) new MutationObserver(() => {
+  const nav = sidebar.querySelector('.nav');
+  const here = nav?.querySelector('[aria-current="page"]');
+  if (here) nav.scrollLeft = here.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2;
+}).observe(sidebar, { childList: true, subtree: true, attributeFilter: ['aria-current'] });
