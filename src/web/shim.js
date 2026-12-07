@@ -3,6 +3,7 @@
 // Supabase are the same ones the desktop app uses. Written to match src/main/main.js, ai-remote.js,
 // account.js, limit.js and sync.js: change them together.
 import bank from './bank-core.js';
+import { makeVerifier, challengeOf, codeFromReturn } from './android-auth.js';
 import srs from './srs-core.js';
 import plan from './plan-core.js';
 import LANGUAGES from './languages.js';
@@ -323,16 +324,17 @@ const sessionOf = (r) => ({ access_token: r.access_token, refresh_token: r.refre
 // Google sign-in returns here with the session in the address (Supabase's implicit flow). The page's
 // own address must be on the project's Redirect URLs list. The session is read, saved and removed from the address.
 (() => {
-  const back = new URLSearchParams(location.hash.slice(1));
-  if (!back.get('access_token') && !back.get('error')) return;
-  // Signed in through Chrome for the Android app (see signInWithGoogle): hand the session to the app.
-  if (localStorage.getItem('margin.android') && !window.Capacitor?.isNativePlatform?.()) {
+  // Chrome, signing in for the Android app (see signInWithGoogle): hand the one-time code to the app.
+  const code = new URLSearchParams(location.search).get('code');
+  if (code && localStorage.getItem('margin.android')) {
     localStorage.removeItem('margin.android');
-    const link = 'com.steelfable.margin://auth#' + location.hash.slice(1);
-    document.body.innerHTML = `<p style="padding:24px;font:16px system-ui;color:#eee">Signed in. <a style="color:#eee" href="${link.replace(/"/g, '')}">Open Margin</a></p>`;
+    const link = 'com.steelfable.margin://auth?code=' + encodeURIComponent(code);
+    document.body.innerHTML = `<p style="padding:24px;font:16px system-ui">Signed in. <a href="${link}">Open Margin</a></p>`;
     location.replace(link);
     throw new Error('handed to the app');
   }
+  const back = new URLSearchParams(location.hash.slice(1));
+  if (!back.get('access_token') && !back.get('error')) return;
   history.replaceState(null, '', location.pathname + location.search);
   try {
     const access = back.get('access_token');
@@ -347,12 +349,23 @@ const sessionOf = (r) => ({ access_token: r.access_token, refresh_token: r.refre
     /* a failed sign-in leaves the sign-in screen as it was */
   }
 })();
-// The Android app is sent back here by Chrome with the session in the address; reloading reads it as above.
+// The Android app is sent back here by Chrome with a code, traded for a session using the secret kept here.
 if (window.Capacitor?.isNativePlatform?.()) {
-  window.Capacitor.Plugins.App?.addListener('appUrlOpen', ({ url }) => {
-    if (!url?.startsWith('com.steelfable.margin://auth#')) return;
+  window.Capacitor.Plugins.App?.addListener('appUrlOpen', async ({ url }) => {
+    const code = codeFromReturn(url);
+    const verifier = localStorage.getItem('margin.verifier');
+    if (!code || !verifier) return;
     window.Capacitor.Plugins.Browser?.close().catch(() => {});
-    location.hash = url.slice(url.indexOf('#') + 1);
+    try {
+      const r = await auth('token?grant_type=pkce', { auth_code: code, code_verifier: verifier });
+      localStorage.removeItem('margin.verifier');
+      S.account = { email: r.user.email, session: sessionOf(r) };
+      writeSession({ email: S.account.email, session: S.account.session });
+      claim();
+      save();
+    } catch {
+      /* a failed or forged return leaves the sign-in screen as it was */
+    }
     location.reload();
   });
 }
@@ -813,7 +826,9 @@ window.margin = {
   signInWithGoogle: () => {
     const { Browser } = window.Capacitor?.Plugins ?? {};
     if (window.Capacitor?.isNativePlatform?.() && Browser) {
-      Browser.open({ url: 'https://steelfable.com/app/android-google.html' });
+      const verifier = makeVerifier();
+      localStorage.setItem('margin.verifier', verifier);
+      challengeOf(verifier).then((c) => Browser.open({ url: 'https://steelfable.com/app/android-google.html?c=' + c }));
       return new Promise(() => {}); // the app comes back through appUrlOpen below
     }
     location.href = `${PROJECT}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(location.origin + location.pathname)}`;
