@@ -17,7 +17,7 @@
   };
   const day = (o) => { const d = new Date(now - o * DAY); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-  const full = s === 'full';
+  const full = s === 'full' || s === 'shots';
   let profile = {
     xp: full ? 1140 : 0, streak: full ? 4 : 0, answered: full ? 38 : 0, correct: full ? 29 : 0, levelsDone: full ? 4 : 0, reviewsDone: full ? 22 : 0,
     calibration: full ? { guess: { n: 7, right: 3 }, fairly: { n: 16, right: 12 }, certain: { n: 15, right: 14 } } : { guess: { n: 0, right: 0 }, fairly: { n: 0, right: 0 }, certain: { n: 0, right: 0 } },
@@ -49,6 +49,8 @@
           outline: { ...outline, title: 'Judgment under uncertainty: heuristics and biases', authors: 'Amos Tversky, Daniel Kahneman', field: 'Behavioural economics', chapters: outline.chapters.slice(0, 4) } },
       ]
     : [];
+
+  if (s === 'shots') papers.splice(1, 2); // store screenshots: no half-read or failed paper
 
   const level = {
     hook: { prompt: 'Students either re-read a passage three more times or tried to recall it three times. One week later, which group remembered more?', options: ['The re-readers, by a wide margin', 'The recallers', 'Both about the same', 'The re-readers, slightly'], answerIndex: 1, explanation: 'The group that practised recall remembered about half as much again as the re-readers, despite seeing the text far less.' },
@@ -104,10 +106,10 @@
     bankNext: async () => ok({ questions: bankQs.filter((x) => !bankDone[x.id]), topics: [], summary: { total: 3, tried: Object.keys(bankDone).length, mastered: 0 } }),
     bankAnswer: async (id, qid) => { bankDone[qid] = 1; return ok(null); },
     bankReport: async () => ok(true),
-    boot: async () => ok({ account: new URLSearchParams(location.search).get('auth') === '0' ? null : { email: 'reader@example.com' }, version: '1.8.0', languages: { en: 'English', es: 'Spanish', fr: 'French', de: 'German', nl: 'Dutch', pt: 'Portuguese', it: 'Italian', ru: 'Russian', zh: 'Simplified Chinese', ja: 'Japanese', ko: 'Korean', ar: 'Arabic', hi: 'Hindi', tr: 'Turkish', pl: 'Polish' }, settings: mockSettings = { reviewSize: 30, prepareAhead: true, language: new URLSearchParams(location.search).get('lang') || 'en', dailyGoal: 60, readingSize: 'm', confidence: new URLSearchParams(location.search).get('conf') !== '0', autoContinue: new URLSearchParams(location.search).get('auto') === '1', levelLength: 'standard', sound: false, motion: 'full', theme: new URLSearchParams(location.search).get('t') || 'system' }, profile, papers }),
+    boot: async () => ok({ account: new URLSearchParams(location.search).get('auth') === '0' ? null : { email: 'reader@example.com' }, version: '1.26.1', languages: { en: 'English', es: 'Spanish', fr: 'French', de: 'German', nl: 'Dutch', pt: 'Portuguese', it: 'Italian', ru: 'Russian', zh: 'Simplified Chinese', ja: 'Japanese', ko: 'Korean', ar: 'Arabic', hi: 'Hindi', tr: 'Turkish', pl: 'Polish' }, settings: mockSettings = { reviewSize: 30, prepareAhead: true, language: new URLSearchParams(location.search).get('lang') || 'en', dailyGoal: 60, readingSize: 'm', confidence: new URLSearchParams(location.search).get('conf') !== '0', autoContinue: new URLSearchParams(location.search).get('auto') === '1', levelLength: 'standard', sound: false, motion: 'full', theme: new URLSearchParams(location.search).get('t') || 'system' }, profile, papers }),
     setSettings: async (p) => ok({ ...Object.assign(mockSettings, p) }),
     cardPool: async () => ok([['What is the testing effect?','Recalling information strengthens memory more than restudying it.'],['What is the spacing effect?','Spreading study over time beats massing it in one session.'],['What is hypercorrection?','Confident errors are corrected more strongly than unsure ones.'],['What is interleaving?','Mixing related topics in one session improves later recall.'],['What did students predict?','That re-reading would work better than self-testing.']].map(([front, back], i) => ({ id: 'k' + i, front, back }))),
-    paperUsage: async () => ok({ used: 2, max: 3 }),
+    paperUsage: async () => ok(s === 'shots' ? null : { used: 2, max: 3 }),
     // ?plan=max | margin | other | unlimited | ended | fail, free without it
     sync: async () => {
       await wait(300);

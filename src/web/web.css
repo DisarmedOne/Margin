@@ -5,7 +5,9 @@
   .shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .sidebar { flex-direction: row; align-items: center; flex-wrap: wrap; gap: var(--s3); padding: var(--s3) var(--s4); border-right: 0; border-bottom: 1px solid var(--rule); }
   .sidebar .nav { display: flex; flex-direction: row; width: 100%; overflow-x: auto; gap: var(--s2); }
-  .sidebar .nav button { flex: none; width: auto; }
+  /* Icon over label, so all seven places fit without sideways scrolling; longer languages still scroll. */
+  .sidebar .nav button { position: relative; flex: 1 0 auto; width: auto; height: auto; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 3px; font-size: 10.5px; }
+  .sidebar .nav .count { position: absolute; top: 0; right: 0; margin: 0; }
   .sidebar .sidecard { display: none; }
   .page { padding: var(--s5) var(--s4) var(--s8); }
   .continue { grid-template-columns: minmax(0, 1fr); gap: var(--s5); padding: var(--s5); }
@@ -16,4 +18,14 @@
   .welcome { grid-template-columns: minmax(0, 1fr); }
   .welcome .left { padding: var(--s6) var(--s4) var(--s6); }
   .welcome .right { border-left: 0; border-top: 1px solid var(--rule); padding: var(--s6) var(--s4); }
+  .levelbar { grid-template-columns: auto 1fr; gap: var(--s3); padding: var(--s3) var(--s4); }
+  .levelbar .score { order: 2; }
+  .levelbar .stagebar { order: 3; grid-column: 1 / -1; }
+  .stagebar span { display: none; }
+  .stage { padding: var(--s5) var(--s4) var(--s9); }
+  .stage .h2 { font-size: 22px; line-height: 1.3; }
+  .kbdhint, .btn .kbd { display: none; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .stats > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .section-title { flex-wrap: wrap; gap: var(--s2); }
 }

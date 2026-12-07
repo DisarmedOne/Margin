@@ -1,0 +1,47 @@
+// Renders the Play Store phone screenshots (1080x1920) and feature graphic from the mock app with demo data.
+// Run with: npx electron build/make-store-shots.js
+const { app, BrowserWindow } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const out = path.join(root, 'mobile/store');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Clicks the first button whose text matches, so a renamed screen fails loudly instead of shooting the wrong one.
+const click = (re) => `(() => { const b = [...document.querySelectorAll('button')].find((x) => ${re}.test(x.textContent.trim())); if (!b) throw new Error('no button ' + ${re}); b.click(); })()`;
+const screens = {
+  '1-today': [],
+  '2-library': [click(/^Library/)],
+  '3-level': [click(/^Library/), click(/^Continue/)],
+  '4-review': [click(/^Review/)],
+  '5-progress': [click(/^Progress/)],
+};
+
+app.whenReady().then(async () => {
+  const win = new BrowserWindow({ show: false, webPreferences: { offscreen: true } });
+  // DevTools emulation: a true 360x640 phone at 3x, however small the PC screen is.
+  win.webContents.debugger.attach();
+  const cdp = (cmd, args) => win.webContents.debugger.sendCommand(cmd, args);
+  for (const [name, steps] of Object.entries(screens)) {
+    await win.loadFile(path.join(root, 'dev/mock.html'), { query: { s: 'shots', t: 'light' } });
+    win.webContents.setZoomFactor(1); // Electron remembers zoom per page between runs
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 3, mobile: false });
+    await win.webContents.insertCSS('::-webkit-scrollbar { display: none; }');
+    // A real <link> after styles.css, so the phone rules win the cascade as they do in the web build.
+    await win.webContents.executeJavaScript(`document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '../src/web/web.css' }))`);
+    await wait(900);
+    console.log(name);
+    for (const js of steps) { await win.webContents.executeJavaScript(js); await wait(2000); }
+    fs.writeFileSync(path.join(out, `${name}.png`), Buffer.from((await cdp('Page.captureScreenshot', {})).data, 'base64'));
+  }
+  // Feature graphic, drawn on the mock page so the app's own fonts are already loaded.
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1024, height: 500, deviceScaleFactor: 1, mobile: false });
+  await win.webContents.executeJavaScript(`document.body.innerHTML = '<div style="position:fixed;inset:0;z-index:99;background:#f2efe7;color:#1a1917;padding:80px 88px;box-sizing:border-box">'
+    + '<p style="margin:0;font:700 44px var(--serif)">Margin <span style="display:inline-block;width:12px;height:12px;background:#b5462b"></span></p>'
+    + '<div style="height:3px;background:#1a1917;margin:28px 0 36px"></div>'
+    + '<p style="margin:0;font:700 66px/1.12 var(--serif);max-width:760px">Turn any paper into a route you can finish.</p></div>'; document.fonts.ready.then(() => true)`);
+  await wait(500);
+  fs.writeFileSync(path.join(out, 'feature-1024x500.png'), Buffer.from((await cdp('Page.captureScreenshot', {})).data, 'base64'));
+  app.quit();
+}).catch((e) => { console.error(e); app.exit(1); });
