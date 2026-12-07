@@ -14,7 +14,7 @@ for (const f of readdirSync(R).filter((n) => n.endsWith('.js') && n !== 'app.js'
 cpSync(R + 'styles.css', OUT + 'styles.css');
 copyDir(R + 'views', OUT + 'views');
 copyDir(R + 'locales', OUT + 'locales');
-for (const f of ['shim.js', 'session.js', 'apps.js', 'apps.css', 'web.css']) cpSync('src/web/' + f, OUT + f);
+for (const f of ['shim.js', 'session.js', 'apps.js', 'apps.css', 'web.css', 'android-google.html', 'android-google.js']) cpSync('src/web/' + f, OUT + f);
 
 // Edits to the desktop code for the browser. Each must still match, so a change to the desktop screens cannot slip past unnoticed.
 const patch = (text, edits) => edits.reduce((out, [from, to]) => {

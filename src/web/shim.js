@@ -325,6 +325,14 @@ const sessionOf = (r) => ({ access_token: r.access_token, refresh_token: r.refre
 (() => {
   const back = new URLSearchParams(location.hash.slice(1));
   if (!back.get('access_token') && !back.get('error')) return;
+  // Signed in through Chrome for the Android app (see signInWithGoogle): hand the session to the app.
+  if (localStorage.getItem('margin.android') && !window.Capacitor?.isNativePlatform?.()) {
+    localStorage.removeItem('margin.android');
+    const link = 'com.steelfable.margin://auth#' + location.hash.slice(1);
+    document.body.innerHTML = `<p style="padding:24px;font:16px system-ui;color:#eee">Signed in. <a style="color:#eee" href="${link.replace(/"/g, '')}">Open Margin</a></p>`;
+    location.replace(link);
+    throw new Error('handed to the app');
+  }
   history.replaceState(null, '', location.pathname + location.search);
   try {
     const access = back.get('access_token');
@@ -339,6 +347,15 @@ const sessionOf = (r) => ({ access_token: r.access_token, refresh_token: r.refre
     /* a failed sign-in leaves the sign-in screen as it was */
   }
 })();
+// The Android app is sent back here by Chrome with the session in the address; reloading reads it as above.
+if (window.Capacitor?.isNativePlatform?.()) {
+  window.Capacitor.Plugins.App?.addListener('appUrlOpen', ({ url }) => {
+    if (!url?.startsWith('com.steelfable.margin://auth#')) return;
+    window.Capacitor.Plugins.Browser?.close().catch(() => {});
+    location.hash = url.slice(url.indexOf('#') + 1);
+    location.reload();
+  });
+}
 const publicAccount = () => (S.account ? { email: S.account.email, name: S.account.name ?? '' } : null);
 const expired = () => new MarginError('SIGNIN', 'Your sign-in has expired. Sign out, then sign in again.');
 
@@ -794,6 +811,11 @@ window.margin = {
     return publicAccount();
   }),
   signInWithGoogle: () => {
+    const { Browser } = window.Capacitor?.Plugins ?? {};
+    if (window.Capacitor?.isNativePlatform?.() && Browser) {
+      Browser.open({ url: 'https://steelfable.com/app/android-google.html' });
+      return new Promise(() => {}); // the app comes back through appUrlOpen below
+    }
     location.href = `${PROJECT}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(location.origin + location.pathname)}`;
     return new Promise(() => {}); // the page is leaving
   },
