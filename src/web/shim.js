@@ -830,8 +830,10 @@ window.margin = {
   verifyCode: handle(async (email, code) => {
     const address = cleanEmail(email);
     const digits = String(code ?? '').replace(/\s/g, '');
-    if (!/^\d{6,10}$/.test(digits)) throw new MarginError('CODE', 'That code is wrong or has expired. Check it, or send a new one.');
-    const r = await auth('verify', { type: 'email', email: address, token: digits });
+    // Anything but digits is a password: only the Play review account has one, because it cannot read an email code.
+    const password = String(code ?? '').trim();
+    if (!/^\d{6,10}$/.test(digits) && password.length < 12) throw new MarginError('CODE', 'That code is wrong or has expired. Check it, or send a new one.');
+    const r = /^\d{6,10}$/.test(digits) ? await auth('verify', { type: 'email', email: address, token: digits }) : await auth('token?grant_type=password', { email: address, password });
     S.account = { email: r.user?.email ?? address, session: sessionOf(r) };
     writeSession({ email: S.account.email, session: S.account.session });
     const other = claim();
