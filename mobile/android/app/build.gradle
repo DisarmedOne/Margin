@@ -22,8 +22,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (project.hasProperty('MARGIN_STORE_FILE')) {
+                storeFile file(MARGIN_STORE_FILE)
+                storePassword MARGIN_STORE_PASSWORD
+                keyAlias MARGIN_KEY_ALIAS
+                keyPassword MARGIN_KEY_PASSWORD
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
