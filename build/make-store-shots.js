@@ -41,14 +41,14 @@ app.whenReady().then(async () => {
   // Feature graphic, drawn on the mock page so the app's own fonts are already loaded.
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1024, height: 500, deviceScaleFactor: 1, mobile: false });
   // Flat diagonal bands, light to dark, in Margin's orange and brown.
-  const bands = [[520, '#ecc9ad'], [470, '#d9744f'], [400, '#b5462b'], [300, '#8e3620'], [190, '#5b2f22']]
-    .map(([x, c]) => `<polygon points="0,0 ${x},0 ${x - 230},500 0,500" fill="${c}"/>`).join('');
+  const bands = [[700, '#ecc9ad'], [630, '#d9744f'], [540, '#b5462b'], [410, '#8e3620'], [250, '#5b2f22']]
+    .map(([x, c]) => `<polygon points="0,0 ${x},0 ${x - 320},500 0,500" fill="${c}"/>`).join('');
   const feature = `<div style="position:fixed;inset:0;z-index:99;background:#f2efe7;color:#1a1917;overflow:hidden">
     <svg width="1024" height="500" style="position:absolute;inset:0">${bands}</svg>
-    <div style="position:absolute;left:580px;top:78px;width:400px">
-      <p style="margin:0;font:700 36px var(--serif)">Margin <span style="display:inline-block;width:10px;height:10px;background:#b5462b"></span></p>
+    <div style="position:absolute;left:660px;top:84px;width:330px">
+      <p style="margin:0;font:700 32px var(--serif)">Margin <span style="display:inline-block;width:10px;height:10px;background:#b5462b"></span></p>
       <div style="height:3px;background:#1a1917;margin:22px 0 28px"></div>
-      <p style="margin:0;font:700 44px/1.14 var(--serif)">Turn any paper into a route you can finish.</p></div></div>`;
+      <p style="margin:0;font:700 40px/1.16 var(--serif)">Turn any paper into a route you can finish.</p></div></div>`;
   await win.webContents.executeJavaScript(`document.body.innerHTML = ${JSON.stringify(feature)}; document.fonts.ready.then(() => true)`);
   await wait(500);
   fs.writeFileSync(path.join(out, 'feature-1024x500.png'), Buffer.from((await cdp('Page.captureScreenshot', {})).data, 'base64'));
