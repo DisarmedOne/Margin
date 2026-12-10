@@ -342,7 +342,7 @@ async function boot() {
 
   // Papers or progress arrived from another device: show them, unless someone is in the middle of something.
   window.margin.onSynced?.(async () => {
-    if (['level', 'exams', 'add', 'signin'].includes(S.route.name)) return;
+    if (['level', 'exams', 'add', 'signin', 'bank'].includes(S.route.name)) return;
     const fresh = await api(window.margin.boot());
     S.papers = fresh.papers;
     S.profile = fresh.profile;
