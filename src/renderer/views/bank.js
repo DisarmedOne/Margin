@@ -48,13 +48,14 @@ export default function bank(root, S, ctx) {
   // ---------- browse ----------
   // The steps, in order. A step appears only when there is something to choose at it, so new countries,
   // universities and degrees need only new data in the bank's index.json.
-  const STEPS = ['section', 'country', 'stage', 'university', 'degree', 'level'];
+  const STEPS = ['section', 'country', 'stage', 'university', 'degree', 'level', 'track'];
   // Shown as "Coming soon" until the bank has questions for them.
   const PLANNED = {
     section: () => ['exams', 'general', 'languages'],
     country: (at) => (at.section === 'exams' ? ['netherlands', 'belgium', 'germany'] : []),
     stage: (at) => (at.country === 'netherlands' ? ['high-school', 'university'] : []),
     level: (at) => (at.country === 'netherlands' && at.stage === 'high-school' ? ['vmbo', 'havo', 'vwo'] : []),
+    track: (at) => (at.level === 'vmbo' ? ['basis', 'kader', 'gl-tl'] : []),
   };
   const NAMES = () => ({ exams: t('Exams'), general: t('General knowledge'), languages: t('Languages'), netherlands: t('Netherlands'), belgium: t('Belgium'), germany: t('Germany'), 'high-school': t('High school'), university: t('University'), vmbo: 'VMBO' });
   const valuesOf = (e, g) => e.filters[g] ?? (g === 'section' ? ['exams'] : []);
