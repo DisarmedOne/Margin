@@ -104,6 +104,7 @@
       ],
     }),
     bankNext: async () => ok({ questions: bankQs.filter((x) => !bankDone[x.id]), topics: [], summary: { total: 3, tried: Object.keys(bankDone).length, mastered: 0 } }),
+    bankSet: async () => ok({ questions: bankQs, lessons: [], summary: { total: 3, tried: Object.keys(bankDone).length, mastered: 0 } }),
     bankAnswer: async (id, qid) => { bankDone[qid] = 1; return ok(null); },
     bankReport: async () => ok(true),
     reportAi: async (text) => ok((window.lastReport = text)),
