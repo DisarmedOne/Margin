@@ -1,5 +1,6 @@
 import { h, iconEl, api } from '../ui.js';
 import { t, tn } from '../i18n.js';
+import { savedShortcuts } from './bank.js';
 
 const done = (p, ch) => !!p.progress?.[ch]?.done;
 const nextChapter = (p) => p.outline.chapters.findIndex((_, ch) => !done(p, ch));
@@ -58,6 +59,7 @@ export default function today(root, S, ctx) {
   };
 
   const slot = h('div.today-grid');
+  let saved = [];
   const draw = (exam, group) => {
     const list = steps(exam);
     const [first, ...rest] = list;
@@ -96,16 +98,30 @@ export default function today(root, S, ctx) {
             h('ul', {}, list.map((s, i) => h('li', {}, h('span.num', {}, String(i + 1)), h('span.stack', { style: '--gap: var(--s1)' }, h('b', {}, s.name), h('span.small', {}, s.note)), h('button.btn.sm.secondary', { onclick: s.go }, t('Start'))))),
           )
         : null,
+      saved.length
+        ? h(
+            'section.today-steps',
+            {},
+            h('p.label', {}, t('Saved')),
+            h('ul', {}, saved.map((s) => h('li', {}, iconEl('bookmark'), h('span.stack', { style: '--gap: var(--s1)' }, h('b', {}, s.title), h('span.small', {}, s.note)), h('button.btn.sm.secondary', { onclick: () => ctx.go(s.route) }, t('Start'))))),
+          )
+        : null,
     );
   };
   const getLocale = () => document.documentElement.lang || undefined;
 
   draw(null, null);
-  // The exam and the group arrive a moment later; the page is already usable.
+  // The exam, the group and the Search bookmarks arrive a moment later; the page is already usable.
   (async () => {
-    const [exams, groups] = await Promise.all([api(window.margin.listExams()).catch(() => []), S.account ? api(window.margin.listGroups()).catch(() => []) : []]);
+    const hasSaved = (() => { try { return JSON.parse(localStorage.getItem('margin.bank.saved'))?.length > 0; } catch { return false; } })();
+    const [exams, groups, index] = await Promise.all([
+      api(window.margin.listExams()).catch(() => []),
+      S.account ? api(window.margin.listGroups()).catch(() => []) : [],
+      hasSaved ? api(window.margin.bankIndex()).catch(() => null) : null,
+    ]);
     const exam = exams.filter((x) => x.days >= 0)[0] ?? null;
-    if (alive && (exam || groups.length)) draw(exam, groups[0] ?? null);
+    if (index) saved = savedShortcuts(index);
+    if (alive && (exam || groups.length || saved.length)) draw(exam, groups[0] ?? null);
   })();
   return () => (alive = false);
 }

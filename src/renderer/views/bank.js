@@ -22,6 +22,30 @@ const FLAGS = {
   germany: stripes(['#111', '#d00', '#ffce00']),
 };
 
+// Names come in several languages; the learner's language first, English otherwise.
+const L = (names) => names?.[getLang()] ?? names?.en ?? '';
+const NAMES = () => ({ exams: t('Exams'), general: t('General knowledge'), languages: t('Languages'), netherlands: t('Netherlands'), belgium: t('Belgium'), germany: t('Germany'), 'high-school': t('High school'), university: t('University'), vmbo: 'VMBO' });
+const labelIn = (index, v) => L(index.values[v]) || NAMES()[v] || v;
+const valuesOf = (e, g) => e.filters[g] ?? (g === 'section' ? ['exams'] : []);
+const withinIn = (index, at) => index.exams.filter((e) => at.every(([g, v]) => valuesOf(e, g).includes(v)));
+const savedMarks = () => store('saved') ?? [];
+const trailIn = (index, at) => at.filter(([g]) => g !== 'section').map(([, v]) => labelIn(index, v)).join(' · ');
+
+// The bookmarks that still match something in the bank, for the Today page: a title, a note, and the route that opens it.
+export function savedShortcuts(index) {
+  return savedMarks()
+    .map((m) => {
+      const questions = (exams) => tn(exams.reduce((n, e) => n + e.count, 0), '{n} question|{n} questions');
+      if (m.exam) {
+        const e = index.exams.find((x) => x.id === m.exam);
+        return e && { title: L(e.title), note: questions([e]), route: { name: 'bank', exam: e.id } };
+      }
+      const found = withinIn(index, m.path);
+      return found.length ? { title: trailIn(index, m.path), note: questions(found), route: { name: 'bank', path: m.path } } : null;
+    })
+    .filter(Boolean);
+}
+
 export default function bank(root, S, ctx) {
   const page = h('div.page');
   root.append(page);
@@ -32,9 +56,6 @@ export default function bank(root, S, ctx) {
   let open = null; // the exam being looked at
   let run = null; // the practice in progress
 
-  // Names come in several languages; the learner's language first, English otherwise.
-  const L = (names) => names?.[getLang()] ?? names?.en ?? '';
-
   const load = async () => {
     try {
       index = await api(window.margin.bankIndex());
@@ -42,7 +63,12 @@ export default function bank(root, S, ctx) {
       index = { groups: {}, values: {}, exams: [] };
       toast(e.message);
     }
-    if (alive) browse();
+    if (!alive) return;
+    // Opened from a bookmark on Today: go straight to that exam or that set of choices.
+    const exam = S.route.exam && index.exams.find((e) => e.id === S.route.exam);
+    if (exam) return showExam(exam);
+    if (S.route.path) path.push(...S.route.path);
+    browse();
   };
 
   // ---------- browse ----------
@@ -57,10 +83,8 @@ export default function bank(root, S, ctx) {
     level: (at) => (at.country === 'netherlands' && at.stage === 'high-school' ? ['vmbo', 'havo', 'vwo'] : []),
     track: (at) => (at.level === 'vmbo' ? ['basis', 'kader', 'gl-tl'] : []),
   };
-  const NAMES = () => ({ exams: t('Exams'), general: t('General knowledge'), languages: t('Languages'), netherlands: t('Netherlands'), belgium: t('Belgium'), germany: t('Germany'), 'high-school': t('High school'), university: t('University'), vmbo: 'VMBO' });
-  const valuesOf = (e, g) => e.filters[g] ?? (g === 'section' ? ['exams'] : []);
-  const label = (v) => L(index.values[v]) || NAMES()[v] || v;
-  const within = (at) => index.exams.filter((e) => at.every(([g, v]) => valuesOf(e, g).includes(v)));
+  const label = (v) => labelIn(index, v);
+  const within = (at) => withinIn(index, at);
   const count = (exams) => tn(exams.reduce((n, e) => n + e.count, 0), '{n} question|{n} questions');
   const matches = (e) => `${L(e.title)} ${L(e.description)} ${Object.values(e.filters).flat().map(label).join(' ')}`.toLowerCase().includes(query.trim().toLowerCase());
   const card = (title, lines, onclick, extra) => h('button.bank-card', { type: 'button', onclick, disabled: !onclick }, h('span.mtitle', {}, title), ...lines, extra ?? null);
@@ -74,9 +98,9 @@ export default function bank(root, S, ctx) {
   };
 
   // ---------- bookmarks ----------
-  const saved = () => store('saved') ?? [];
+  const saved = savedMarks;
   const keyOf = (mark) => (mark.exam ? `exam:${mark.exam}` : mark.path.map(([, v]) => v).join('/'));
-  const trail = (at) => at.filter(([g]) => g !== 'section').map(([, v]) => label(v)).join(' · ');
+  const trail = (at) => trailIn(index, at);
   function bookmarkBtn(mark) {
     const btn = h('button.btn.secondary.sm.bank-mark', { type: 'button' });
     const paint = () => {
