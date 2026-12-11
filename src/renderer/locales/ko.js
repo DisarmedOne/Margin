@@ -1,5 +1,6 @@
 // 한국어
 export default {
+  'Learn this': '이것 배우기',
   '"{title}" is ready to study.': '“{title}” 학습 준비가 끝났습니다.',
   '+{n} XP for a right guess': '예상 적중 +{n} XP',
   '+{n} XP for committing to a guess': '과감한 예상 +{n} XP',

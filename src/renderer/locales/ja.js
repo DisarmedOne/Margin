@@ -1,5 +1,6 @@
 // 日本語
 export default {
+  'Learn this': 'これを学ぶ',
   '"{title}" is ready to study.': '「{title}」の学習を始められます。',
   '+{n} XP for a right guess': '予想的中で +{n} XP',
   '+{n} XP for committing to a guess': '予想に挑戦して +{n} XP',

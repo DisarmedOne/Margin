@@ -1,6 +1,7 @@
 // العربية
 const p = (zero, one, two, few, many, other) => ({ zero, one, two, few, many, other });
 export default {
+  'Learn this': 'تعلّم هذا',
   '"{title}" is ready to study.': '«{title}» جاهز للدراسة.',
   '+{n} XP for a right guess': '+{n} XP لتخمين صحيح',
   '+{n} XP for committing to a guess': '+{n} XP لأنك جازفت بتخمين',

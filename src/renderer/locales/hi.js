@@ -1,5 +1,6 @@
 // हिन्दी
 export default {
+  'Learn this': 'यह सीखें',
   '"{title}" is ready to study.': '“{title}” पढ़ने के लिए तैयार है।',
   '+{n} XP for a right guess': 'सही अनुमान के लिए +{n} XP',
   '+{n} XP for committing to a guess': 'अनुमान लगाने के लिए +{n} XP',

@@ -12,7 +12,7 @@ export function h(tag, attrs = {}, ...children) {
     if (v == null || v === false) continue;
     if (k.startsWith('on')) el.addEventListener(k.slice(2).toLowerCase(), v);
     else if (k === 'class') el.className += ` ${v}`;
-    else if (k === 'html') el.innerHTML = v; // only ever used with the static icon strings below
+    else if (k === 'html') el.innerHTML = v; // only static icons and bank drawings that passed bank.js image() (plain SVG, no scripts or links)
     else if (k === 'style') el.style.cssText = v;
     else el.setAttribute(k, v === true ? '' : v);
   }

@@ -1,6 +1,7 @@
 // Polski
 const p = (one, few, many) => ({ one, few, many, other: few });
 export default {
+  'Learn this': 'Naucz się tego',
   '"{title}" is ready to study.': '„{title}” jest gotowy do nauki.',
   '+{n} XP for a right guess': '+{n} XP za trafny strzał',
   '+{n} XP for committing to a guess': '+{n} XP za odważną odpowiedź',

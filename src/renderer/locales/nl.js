@@ -1,5 +1,6 @@
 // Nederlands
 export default {
+  'Learn this': 'Leer dit',
   '"{title}" is ready to study.': '"{title}" staat klaar om te leren.',
   '+{n} XP for a right guess': '+{n} XP voor een goede gok',
   '+{n} XP for committing to a guess': '+{n} XP omdat je een gok waagde',

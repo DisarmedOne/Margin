@@ -744,8 +744,11 @@ async function bankQuestions(id) {
   const exam = exams.find((x) => x.id === id);
   const chapters = exam ? exam.sets : exams.flatMap((x) => x.sets).filter((x) => x.id === id);
   if (!chapters.length) throw new Error('unknown set');
-  const loaded = await Promise.all(chapters.map(async (c) => bank.cleanSet(await bankFile(c.file)).map((q) => ({ ...q, set: c.id }))));
-  return loaded.flat();
+  const data = await Promise.all(chapters.map((c) => bankFile(c.file)));
+  // The course pages travel with the questions; they are few and small.
+  const qs = data.flatMap((f, i) => bank.cleanSet(f).map((q) => ({ ...q, set: chapters[i].id })));
+  qs.lessons = data.flatMap((f) => bank.cleanLessons(f));
+  return qs;
 }
 
 // ---------- IPC ----------
@@ -873,6 +876,7 @@ function registerIpc() {
       questions: bank.pick(questions, progress, { n: 10, topic: typeof topic === 'string' ? topic : null }),
       topics: [...new Set(questions.map((q) => q.topic))].map((t) => ({ topic: t, mastery: bank.mastery(questions, progress, t) })),
       summary: bank.summary(questions, progress),
+      lessons: questions.lessons,
     };
   });
   handle('bank:answer', async (id, qid, correct) => {

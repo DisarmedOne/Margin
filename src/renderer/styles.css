@@ -775,6 +775,9 @@ body.no-sidebar .sidebar { display: none; }
 .bank-item .bank-card { padding-right: 120px; }
 .bank-item .bank-mark { position: absolute; top: var(--s4); right: var(--s4); }
 .bank-passage { margin: 0; padding: var(--s3) var(--s4); border-left: 2px solid var(--rule-strong); font: 400 16px/1.65 var(--serif); color: var(--ink-2); white-space: pre-line; user-select: text; }
+.bank-figure { margin: 0; padding: var(--s4); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); color: var(--ink); max-width: 560px; }
+.bank-figure svg { display: block; width: 100%; height: auto; max-height: 360px; font-family: var(--sans); }
+.bank-lesson .body { max-width: 680px; }
 .bank-why { padding: var(--s3) var(--s4); background: var(--sunken); border-radius: var(--radius); color: var(--ink-2); }
 
 /* ---------- Today ---------- */

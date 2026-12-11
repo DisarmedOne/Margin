@@ -5,6 +5,23 @@ const DAY = 864e5;
 const REST = [0, 1, 3, 7, 21, 60].map((d) => d * DAY);
 const TOP = REST.length - 1;
 
+// A drawing that goes with a question or lesson: { svg, alt }, or null. The SVG is put in the page as markup,
+// so only plain drawing elements and attributes pass: no scripts, styles, links, events or outside resources.
+const SVG_TAGS = new Set(['svg', 'g', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'text', 'tspan', 'title', 'defs', 'marker']);
+const SVG_ATTRS = /^(viewBox|xmlns|width|height|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|d|points|fill|stroke|stroke-width|stroke-dasharray|stroke-linecap|stroke-linejoin|opacity|fill-opacity|transform|font-size|font-weight|font-style|text-anchor|dominant-baseline|dx|dy|id|marker-end|marker-start|markerWidth|markerHeight|refX|refY|orient|class|role|aria-label|aria-hidden)$/;
+function image(v) {
+  if (v == null) return undefined;
+  const svg = typeof v?.svg === 'string' ? v.svg.trim() : '';
+  const alt = typeof v?.alt === 'string' && v.alt.trim() && v.alt.length <= 400 ? v.alt.trim() : null;
+  if (!alt || !svg.startsWith('<svg') || svg.length > 30000 || /[&]|<!|<\?/.test(svg)) return null;
+  for (const [, tag, attrs] of svg.matchAll(/<\/?([a-zA-Z]+)([^>]*)>/g)) {
+    if (!SVG_TAGS.has(tag)) return null;
+    for (const [, k, val] of attrs.matchAll(/([a-zA-Z][a-zA-Z0-9:-]*)\s*=\s*"([^"]*)"/g)) if (!SVG_ATTRS.test(k) || /url\(|javascript:/i.test(val) || (k === 'fill' || k === 'stroke' ? !/^(none|currentColor|var\(--[a-z0-9-]+\)|#[0-9a-fA-F]{3,8})$/.test(val) : false)) return null;
+    if (attrs.replace(/([a-zA-Z][a-zA-Z0-9:-]*)\s*=\s*"[^"]*"/g, '').replace(/\//g, '').trim()) return null; // unquoted or odd attributes
+  }
+  return { svg, alt };
+}
+
 // A question the app can show, or null. Anything unexpected in downloaded data is dropped.
 function clean(q) {
   const str = (v, max) => (typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : null);
@@ -19,13 +36,31 @@ function clean(q) {
   const passage = q.passage == null ? undefined : str(q.passage, 6000);
   if (q.passage != null && !passage) return null;
   const source = q.source == null ? undefined : str(q.source, 200);
-  return { id, topic, difficulty, prompt, options, answer, explanation, ...(passage && { passage }), ...(source && { source }) };
+  const img = image(q.image);
+  if (img === null) return null;
+  return { id, topic, difficulty, prompt, options, answer, explanation, ...(passage && { passage }), ...(source && { source }), ...(img && { image: img }) };
 }
 
 // The questions of a downloaded set that pass clean(), without repeated ids.
 function cleanSet(set) {
   const seen = new Set();
   return (Array.isArray(set?.questions) ? set.questions : []).map(clean).filter((q) => q && !seen.has(q.id) && seen.add(q.id));
+}
+
+// The short course pages of a set: { id, topic, title, body: [paragraphs], image? }. Anything unexpected is dropped.
+function cleanLessons(set) {
+  const str = (v, max) => (typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : null);
+  const seen = new Set();
+  return (Array.isArray(set?.lessons) ? set.lessons : [])
+    .map((l) => {
+      const id = typeof l?.id === 'string' && /^[a-z0-9-]{3,60}$/.test(l.id) ? l.id : null;
+      const body = Array.isArray(l?.body) && l.body.length && l.body.length <= 12 ? l.body.map((p) => str(p, 1500)) : null;
+      const img = image(l?.image);
+      if (!id || !str(l.topic, 60) || !str(l.title, 120) || !body || body.includes(null) || img === null || seen.has(id)) return null;
+      seen.add(id);
+      return { id, topic: l.topic.trim(), title: l.title.trim(), body, ...(img && { image: img }) };
+    })
+    .filter(Boolean);
 }
 
 // A name that may be shown in several languages: { en: '...', nl: '...' }. English is required.
@@ -101,4 +136,4 @@ function summary(questions, progress) {
   return { total: questions.length, tried, mastered };
 }
 
-module.exports = { clean, cleanSet, cleanIndex, name, record, mastery, pick, summary, REST };
+module.exports = { clean, cleanSet, cleanLessons, image, cleanIndex, name, record, mastery, pick, summary, REST };

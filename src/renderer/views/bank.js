@@ -215,7 +215,7 @@ export default function bank(root, S, ctx) {
   // ---------- practice ----------
   // `unit` is the exam (all chapters) or one chapter of it.
   async function start(exam, unit) {
-    run = { exam, unit, queue: [], index: 0, right: 0, done: 0, picked: null, summary: null };
+    run = { exam, unit, queue: [], index: 0, right: 0, done: 0, picked: null, summary: null, lessons: [] };
     store('last', { exam: exam.id, set: unit === exam ? null : unit.id });
     await more();
   }
@@ -228,6 +228,7 @@ export default function bank(root, S, ctx) {
       run.index = 0;
       run.picked = null;
       run.summary = next.summary;
+      run.lessons = next.lessons ?? [];
     } catch (e) {
       toast(e.message);
       return open ? showExam(open) : browse();
@@ -235,8 +236,23 @@ export default function bank(root, S, ctx) {
     question();
   }
 
+  // ---------- course pages ----------
+  // A topic's page comes once, before its first question; after a wrong answer it can be opened again.
+  const lessonFor = (topic) => run.lessons.find((l) => l.topic === topic);
+  const unread = (topic) => run.lessons.find((l) => l.topic === topic && !(store('read') ?? []).includes(l.id));
+  const figure = (img) => h('figure.bank-figure', { role: 'img', 'aria-label': img.alt, html: img.svg });
+  function lesson(l) {
+    store('read', [...new Set([...(store('read') ?? []), l.id])]);
+    page.replaceChildren(
+      h('header.pagehead', {}, h('div.stack', {}, h('p.label', {}, `${L(run.exam.title)} · ${l.topic}`), h('h1.h2', {}, l.title)), h('button.btn.secondary.sm', { onclick: () => showExam(run.exam) }, iconEl('back'), t('Parts'))),
+      h('article.stage.bank-lesson', {}, h('div.stack', {}, ...l.body.map((para) => h('p.body', {}, para)), l.image ? figure(l.image) : null, h('div.row', {}, h('button.btn.lg', { onclick: question }, t('Continue'), iconEl('arrow'))))),
+    );
+    window.scrollTo?.(0, 0);
+  }
+
   function question() {
     const q = run.queue[run.index];
+    if (q && run.picked == null && unread(q.topic)) return lesson(unread(q.topic));
     page.replaceChildren(
       h(
         'header.pagehead',
@@ -285,11 +301,12 @@ export default function bank(root, S, ctx) {
           {},
           h('div.meta', {}, h('p.label', {}, q.topic), h('p.label', {}, t('Mastered {n}', { n: `${run.summary.mastered} / ${run.summary.total}` }))),
           q.passage ? h('blockquote.bank-passage', {}, q.passage) : null,
+          q.image ? figure(q.image) : null,
           h('p.h3', {}, q.prompt),
           opts,
           locked ? h('p.small.bank-why', {}, q.explanation) : null,
           locked && q.source ? h('p.label', {}, q.source) : null,
-          locked ? h('div.row', {}, h('button.btn.lg', { onclick: advance }, t('Next'), iconEl('arrow')), reportBtn(q)) : null,
+          locked ? h('div.row', {}, h('button.btn.lg', { onclick: advance }, t('Next'), iconEl('arrow')), run.picked !== q.answer && lessonFor(q.topic) ? h('button.btn.secondary', { onclick: () => lesson(lessonFor(q.topic)) }, t('Learn this')) : null, reportBtn(q)) : null,
         ),
       ),
     );

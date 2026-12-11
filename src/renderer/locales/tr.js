@@ -1,5 +1,6 @@
 // Türkçe
 export default {
+  'Learn this': 'Bunu öğren',
   '"{title}" is ready to study.': '“{title}” çalışmaya hazır.',
   '+{n} XP for a right guess': 'Doğru tahmin için +{n} XP',
   '+{n} XP for committing to a guess': 'Tahminde bulunduğun için +{n} XP',

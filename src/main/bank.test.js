@@ -56,3 +56,26 @@ test('cleanIndex keeps exams with chapters and drops anything odd', () => {
   assert.deepEqual(out.values.havo, { en: 'HAVO' });
   assert.deepEqual(cleanIndex(null), { groups: {}, values: {}, exams: [] });
 });
+
+test('images: plain drawings pass, anything that could run code or load something does not', () => {
+  const { image } = require('./bank');
+  const svg = '<svg viewBox="0 0 10 10"><rect x="1" y="1" width="4" height="4" fill="currentColor"/><text x="1" y="9">Kern</text></svg>';
+  assert.deepEqual(image({ svg, alt: 'Een cel' }), { svg, alt: 'Een cel' });
+  assert.equal(image(undefined), undefined);
+  const line = '<svg viewBox="0 0 10 10"><line x1="0" y1="0" x2="9" y2="9" stroke="var(--ink)"/></svg>';
+  assert.deepEqual(image({ svg: line, alt: 'x' }), { svg: line, alt: 'x' });
+  assert.equal(image({ svg }), null); // a description is required
+  for (const bad of ['<svg><script>x</script></svg>', '<svg onload="x"></svg>', '<svg><image href="x"/></svg>', '<svg><rect fill="url(#a)"/></svg>', '<svg><rect fill=red/></svg>', '<svg><style>*{}</style></svg>', '<svg>&lt;</svg>'])
+    assert.equal(image({ svg: bad, alt: 'x' }), null, bad);
+  const { clean } = require('./bank');
+  const q = { id: 'abc', topic: 'T', difficulty: 2, prompt: 'P?', options: ['a', 'b'], answer: 0, explanation: 'E' };
+  assert.deepEqual(clean({ ...q, image: { svg, alt: 'x' } }).image, { svg, alt: 'x' });
+  assert.equal(clean({ ...q, image: { svg: '<svg onload="x"></svg>', alt: 'x' } }), null);
+});
+
+test('lessons: kept when complete, dropped when not, ids unique', () => {
+  const { cleanLessons } = require('./bank');
+  const l = { id: 'les-1', topic: 'Cellen', title: 'De cel', body: ['Een cel heeft een kern.'] };
+  assert.deepEqual(cleanLessons({ lessons: [l, l, { ...l, id: 'les-2', body: [] }, { ...l, id: 'les-3', image: { svg: '<svg onload="x"></svg>', alt: 'x' } }] }), [l]);
+  assert.deepEqual(cleanLessons({}), []);
+});

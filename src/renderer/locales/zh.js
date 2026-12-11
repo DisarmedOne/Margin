@@ -1,5 +1,6 @@
 // 中文（简体）
 export default {
+  'Learn this': '学习这部分',
   '"{title}" is ready to study.': '“{title}”已可以开始学习。',
   '+{n} XP for a right guess': '猜对奖励 +{n} XP',
   '+{n} XP for committing to a guess': '大胆作答奖励 +{n} XP',

@@ -1,5 +1,6 @@
 // Français
 export default {
+  'Learn this': 'Apprendre ceci',
   '"{title}" is ready to study.': '« {title} » est prêt à être étudié.',
   '+{n} XP for a right guess': '+{n} XP pour une bonne intuition',
   '+{n} XP for committing to a guess': '+{n} XP pour avoir tenté une réponse',
