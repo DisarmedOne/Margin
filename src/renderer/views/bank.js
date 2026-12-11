@@ -28,22 +28,15 @@ const NAMES = () => ({ exams: t('Exams'), general: t('General knowledge'), langu
 const labelIn = (index, v) => L(index.values[v]) || NAMES()[v] || v;
 const valuesOf = (e, g) => e.filters[g] ?? (g === 'section' ? ['exams'] : []);
 const withinIn = (index, at) => index.exams.filter((e) => at.every(([g, v]) => valuesOf(e, g).includes(v)));
-const savedMarks = () => store('saved') ?? [];
-const trailIn = (index, at) => at.filter(([g]) => g !== 'section').map(([, v]) => labelIn(index, v)).join(' · ');
+// Only exams (subjects) are bookmarked; older bookmarks of a country or level are left out.
+const savedMarks = () => (store('saved') ?? []).filter((m) => m.exam);
 
 // The bookmarks that still match something in the bank, for the Today page: a title, a note, and the route that opens it.
 export function savedShortcuts(index) {
   return savedMarks()
-    .map((m) => {
-      const questions = (exams) => tn(exams.reduce((n, e) => n + e.count, 0), '{n} question|{n} questions');
-      if (m.exam) {
-        const e = index.exams.find((x) => x.id === m.exam);
-        return e && { title: L(e.title), note: questions([e]), route: { name: 'bank', exam: e.id } };
-      }
-      const found = withinIn(index, m.path);
-      return found.length ? { title: trailIn(index, m.path), note: questions(found), route: { name: 'bank', path: m.path } } : null;
-    })
-    .filter(Boolean);
+    .map((m) => index.exams.find((x) => x.id === m.exam))
+    .filter(Boolean)
+    .map((e) => ({ title: L(e.title), note: tn(e.count, '{n} question|{n} questions'), route: { name: 'bank', exam: e.id } }))
 }
 
 export default function bank(root, S, ctx) {
@@ -67,7 +60,6 @@ export default function bank(root, S, ctx) {
     // Opened from a bookmark on Today: go straight to that exam or that set of choices.
     const exam = S.route.exam && index.exams.find((e) => e.id === S.route.exam);
     if (exam) return showExam(exam);
-    if (S.route.path) path.push(...S.route.path);
     browse();
   };
 
@@ -89,7 +81,7 @@ export default function bank(root, S, ctx) {
   const matches = (e) => `${L(e.title)} ${L(e.description)} ${Object.values(e.filters).flat().map(label).join(' ')}`.toLowerCase().includes(query.trim().toLowerCase());
   const card = (title, lines, onclick, extra) => h('button.bank-card', { type: 'button', onclick, disabled: !onclick }, h('span.mtitle', {}, title), ...lines, extra ?? null);
   const examCard = (e) =>
-    card(L(e.title), [h('span.small', {}, L(e.description)), h('span.label', {}, [tn(e.sets.length, '{n} part|{n} parts'), count([e])].join(' · '))], () => showExam(e));
+    h('div.bank-item', {}, card(L(e.title), [h('span.small', {}, L(e.description)), h('span.label', {}, [tn(e.sets.length, '{n} part|{n} parts'), count([e])].join(' · '))], () => showExam(e)), bookmarkBtn({ exam: e.id }));
   const go = (at) => {
     path.length = 0;
     path.push(...at);
@@ -99,8 +91,7 @@ export default function bank(root, S, ctx) {
 
   // ---------- bookmarks ----------
   const saved = savedMarks;
-  const keyOf = (mark) => (mark.exam ? `exam:${mark.exam}` : mark.path.map(([, v]) => v).join('/'));
-  const trail = (at) => trailIn(index, at);
+  const keyOf = (mark) => `exam:${mark.exam}`;
   function bookmarkBtn(mark) {
     const btn = h('button.btn.secondary.sm.bank-mark', { type: 'button' });
     const paint = () => {
@@ -127,15 +118,9 @@ export default function bank(root, S, ctx) {
       out.push(h('p.label', {}, t('Continue where you left off')), card(L(exam.title), [h('span.small', {}, part ? L(part.title) : t('All parts'))], () => start(exam, part ?? exam)));
     }
     const marks = saved()
-      .map((m) => {
-        if (m.exam) {
-          const e = index.exams.find((x) => x.id === m.exam);
-          return e && examCard(e);
-        }
-        const found = within(m.path);
-        return found.length ? card(trail(m.path), [h('span.label', {}, count(found))], () => go(m.path)) : null;
-      })
-      .filter(Boolean);
+      .map((m) => index.exams.find((x) => x.id === m.exam))
+      .filter(Boolean)
+      .map(examCard);
     if (marks.length) out.push(h('p.label', {}, t('Saved')), ...marks);
     return out;
   }
@@ -181,7 +166,7 @@ export default function bank(root, S, ctx) {
         h('div.stack', {}, h('p.label', {}, first ? t('Search · practice questions') : path.map(([, v]) => label(v)).join(' · ')), h('h1.display', {}, title)),
         first
           ? null
-          : h('div.row', {}, h('button.btn.secondary.sm', { type: 'button', onclick: () => go(path.slice(0, -1)) }, iconEl('back'), t('Back')), path.length > 1 ? bookmarkBtn({ path: [...path] }) : null),
+          : h('div.row', {}, h('button.btn.secondary.sm', { type: 'button', onclick: () => go(path.slice(0, -1)) }, iconEl('back'), t('Back'))),
       ),
     );
     const options = h(group ? 'div.bank-options' : 'div.bank-results', {}, cards);

@@ -97,7 +97,7 @@ export default function today(root, S, ctx) {
             h('p.label', {}, t('Your plan for today')),
             h('ul', {}, list.map((s, i) => h('li', {}, h('span.num', {}, String(i + 1)), h('span.stack', { style: '--gap: var(--s1)' }, h('b', {}, s.name), h('span.small', {}, s.note)), h('button.btn.sm.secondary', { onclick: s.go }, t('Start'))))),
           )
-        : null,
+        : '',
       saved.length
         ? h(
             'section.today-steps',
@@ -105,7 +105,7 @@ export default function today(root, S, ctx) {
             h('p.label', {}, t('Saved')),
             h('ul', {}, saved.map((s) => h('li', {}, iconEl('bookmark'), h('span.stack', { style: '--gap: var(--s1)' }, h('b', {}, s.title), h('span.small', {}, s.note)), h('button.btn.sm.secondary', { onclick: () => ctx.go(s.route) }, t('Start'))))),
           )
-        : null,
+        : '',
     );
   };
   const getLocale = () => document.documentElement.lang || undefined;
