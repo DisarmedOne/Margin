@@ -879,6 +879,12 @@ function registerIpc() {
       lessons: questions.lessons,
     };
   });
+  // Everything in a chapter or exam at once, for the subject page: every question with its answer, and every lesson.
+  handle('bank:set', async (id) => {
+    const questions = await bankQuestions(id);
+    const progress = Object.assign({}, ...Object.values(S().bank ?? {}));
+    return { questions: [...questions], lessons: questions.lessons, summary: bank.summary(questions, progress) };
+  });
   handle('bank:answer', async (id, qid, correct) => {
     if (typeof id !== 'string' || typeof qid !== 'string') return null;
     const all = (S().bank ??= {});

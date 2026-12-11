@@ -79,3 +79,15 @@ test('lessons: kept when complete, dropped when not, ids unique', () => {
   assert.deepEqual(cleanLessons({ lessons: [l, l, { ...l, id: 'les-2', body: [] }, { ...l, id: 'les-3', image: { svg: '<svg onload="x"></svg>', alt: 'x' } }] }), [l]);
   assert.deepEqual(cleanLessons({}), []);
 });
+
+test('lessons: headings, notes, tables and drawings as blocks', () => {
+  const { cleanLessons } = require('./bank');
+  const svg = '<svg viewBox="0 0 10 10"><rect x="1" y="1" width="4" height="4" fill="currentColor"/></svg>';
+  const table = { caption: 'Groei', head: ['Jaar', 'Aantal'], rows: [['2020', 10], ['2021', '12']] };
+  const l = { id: 'les-b', topic: 'T', title: 'B', body: ['Tekst.', { h: 'Kop' }, { note: 'Let op.' }, { table }, { image: { svg, alt: 'x' } }] };
+  const [out] = cleanLessons({ lessons: [l] });
+  assert.deepEqual(out.body[3], { table: { caption: 'Groei', head: ['Jaar', 'Aantal'], rows: [['2020', '10'], ['2021', '12']] } });
+  assert.equal(out.body.length, 5);
+  assert.deepEqual(cleanLessons({ lessons: [{ ...l, body: [{ table: { head: ['a', 'b'], rows: [['1']] } }] }] }), []); // ragged row
+  assert.deepEqual(cleanLessons({ lessons: [{ ...l, body: [{ html: '<b>x</b>' }] }] }), []);
+});

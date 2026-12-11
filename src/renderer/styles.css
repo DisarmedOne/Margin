@@ -777,7 +777,37 @@ body.no-sidebar .sidebar { display: none; }
 .bank-passage { margin: 0; padding: var(--s3) var(--s4); border-left: 2px solid var(--rule-strong); font: 400 16px/1.65 var(--serif); color: var(--ink-2); white-space: pre-line; user-select: text; }
 .bank-figure { margin: 0; padding: var(--s4); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); color: var(--ink); max-width: 560px; }
 .bank-figure svg { display: block; width: 100%; height: auto; max-height: 360px; font-family: var(--sans); }
+.bank-lesson { display: grid; gap: var(--s4); max-width: 680px; }
 .bank-lesson .body { max-width: 680px; }
+.bank-lesson .h3 { margin-top: var(--s3); }
+.bank-note { margin: 0; padding: var(--s3) var(--s4); border-left: 3px solid var(--accent); background: var(--accent-soft); color: var(--ink); line-height: 1.6; }
+.bank-table { margin: 0; overflow-x: auto; }
+.bank-table table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.bank-table th, .bank-table td { padding: var(--s2) var(--s4) var(--s2) 0; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.bank-table th { font-weight: 600; color: var(--ink); border-bottom-color: var(--rule-strong); }
+.bank-table td { color: var(--ink-2); }
+.bank-table figcaption { margin-top: var(--s2); color: var(--ink-3); }
+/* The subject page: one block per part, with its learning path as a numbered list. */
+.bank-parts { display: grid; gap: var(--s4); max-width: 760px; }
+.bank-part { display: grid; gap: var(--s4); padding: var(--s5); background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); }
+.bank-path { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.bank-path li { counter-increment: step; display: grid; grid-template-columns: 28px 1fr; align-items: baseline; color: var(--ink-3); font-size: 14px; }
+.bank-path li::before { content: counter(step); font: 600 12px/1 var(--sans); color: var(--ink-3); }
+.bank-path li.done::before { content: '\2713'; color: var(--good); }
+.bank-path li.now::before { color: var(--accent); }
+.bank-path li.now .link { font-weight: 600; }
+.bank-path .link { color: var(--ink-2); text-align: left; }
+.bank-toc { max-width: 680px; margin-bottom: var(--s6); padding: var(--s4) var(--s5); border: 1px solid var(--rule); border-radius: var(--radius); }
+.bank-toc ol { margin: var(--s2) 0 0; padding-left: var(--s5); display: grid; gap: var(--s1); }
+.bank-all { display: grid; gap: var(--s5); margin-bottom: var(--s7); max-width: 760px; }
+.bank-all > .bank-lesson { padding-top: var(--s5); border-top: 1px solid var(--rule); scroll-margin-top: var(--s5); }
+.bank-q { border-bottom: 1px solid var(--rule); padding: var(--s3) 0; }
+.bank-q summary { cursor: pointer; color: var(--ink); line-height: 1.5; }
+.bank-q[open] summary { margin-bottom: var(--s3); font-weight: 600; }
+.bank-q-options { display: grid; gap: var(--s1); margin: 0; padding: 0; list-style: none; }
+.bank-q-options li { display: grid; grid-template-columns: 24px 1fr; color: var(--ink-2); }
+.bank-q-options li.right { color: var(--good); font-weight: 600; }
+.bank-q-options .k { font-weight: 600; }
 .bank-why { padding: var(--s3) var(--s4); background: var(--sunken); border-radius: var(--radius); color: var(--ink-2); }
 
 /* ---------- Today ---------- */

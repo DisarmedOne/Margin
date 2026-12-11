@@ -1,6 +1,20 @@
 // Русский
 const p = (one, few, many) => ({ one, few, many, other: few });
 export default {
+  "All explanations": "Все объяснения",
+  "Continue learning": "Продолжить обучение",
+  "Start learning": "Начать обучение",
+  "Practise": "Практика",
+  "All questions": "Все вопросы",
+  "{n} lesson|{n} lessons": "{n} урок|{n} уроков",
+  "Contents": "Содержание",
+  "Step {n} of {total}": "Шаг {n} из {total}",
+  "Start the questions": "Перейти к вопросам",
+  "Topic done: {topic}": "Тема пройдена: {topic}",
+  "You have finished this part.": "Ты закончил эту часть.",
+  "Nothing in this topic is due right now.": "В этой теме сейчас нечего повторять.",
+  "Next: {topic}": "Далее: {topic}",
+  "This subject has no explanations yet. Its questions still explain every answer.": "У этого предмета пока нет объяснений. Но каждый вопрос объясняет свой ответ.",
   'Learn this': 'Изучить это',
   '"{title}" is ready to study.': '«{title}» готова к изучению.',
   '+{n} XP for a right guess': '+{n} XP за верную догадку',

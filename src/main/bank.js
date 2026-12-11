@@ -47,14 +47,30 @@ function cleanSet(set) {
   return (Array.isArray(set?.questions) ? set.questions : []).map(clean).filter((q) => q && !seen.has(q.id) && seen.add(q.id));
 }
 
-// The short course pages of a set: { id, topic, title, body: [paragraphs], image? }. Anything unexpected is dropped.
+// The course pages of a set: { id, topic, title, body: [blocks], image? }. Anything unexpected is dropped.
+// A block is a paragraph (string), { h } a heading, { note } a highlighted point, { image: { svg, alt } },
+// or { table: { caption?, head: [cells], rows: [[cells]] } }.
 function cleanLessons(set) {
   const str = (v, max) => (typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : null);
+  const cells = (row, n) => (Array.isArray(row) && row.length && row.length <= 8 && (n == null || row.length === n) ? row.map((c) => (typeof c === 'number' ? String(c) : str(c, 200) ?? (c === '' ? '' : null))) : null);
+  const block = (b) => {
+    if (typeof b === 'string') return str(b, 1500);
+    if (b?.h != null) return str(b.h, 120) && { h: b.h.trim() };
+    if (b?.note != null) return str(b.note, 800) && { note: b.note.trim() };
+    if (b?.image != null) return image(b.image) && { image: image(b.image) };
+    const tb = b?.table;
+    if (!tb) return null;
+    const head = cells(tb.head);
+    const rows = Array.isArray(tb.rows) && tb.rows.length && tb.rows.length <= 25 && head ? tb.rows.map((r) => cells(r, head.length)) : null;
+    const caption = tb.caption == null ? undefined : str(tb.caption, 200);
+    if (!head || head.includes(null) || !rows || rows.some((r) => !r || r.includes(null)) || caption === null) return null;
+    return { table: { ...(caption && { caption }), head, rows } };
+  };
   const seen = new Set();
   return (Array.isArray(set?.lessons) ? set.lessons : [])
     .map((l) => {
       const id = typeof l?.id === 'string' && /^[a-z0-9-]{3,60}$/.test(l.id) ? l.id : null;
-      const body = Array.isArray(l?.body) && l.body.length && l.body.length <= 12 ? l.body.map((p) => str(p, 1500)) : null;
+      const body = Array.isArray(l?.body) && l.body.length && l.body.length <= 40 ? l.body.map(block) : null;
       const img = image(l?.image);
       if (!id || !str(l.topic, 60) || !str(l.title, 120) || !body || body.includes(null) || img === null || seen.has(id)) return null;
       seen.add(id);

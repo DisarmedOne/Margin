@@ -48,6 +48,7 @@ export default function bank(root, S, ctx) {
   let query = '';
   let open = null; // the exam being looked at
   let run = null; // the practice in progress
+  let landing = true; // the first page shown after opening Search also gets the shortcuts
 
   const load = async () => {
     try {
@@ -60,6 +61,9 @@ export default function bank(root, S, ctx) {
     // Opened from a bookmark on Today: go straight to that exam or that set of choices.
     const exam = S.route.exam && index.exams.find((e) => e.id === S.route.exam);
     if (exam) return showExam(exam);
+    // Search opens where the learner last was (their country, level, ...), as long as that still has exams.
+    const last = store('path');
+    if (Array.isArray(last) && last.length && within(last).length) path.push(...last);
     browse();
   };
 
@@ -86,6 +90,8 @@ export default function bank(root, S, ctx) {
     path.length = 0;
     path.push(...at);
     query = '';
+    landing = false;
+    store('path', at);
     browse();
   };
 
@@ -171,7 +177,8 @@ export default function bank(root, S, ctx) {
     );
     const options = h(group ? 'div.bank-options' : 'div.bank-results', {}, cards);
     if (!first) {
-      page.append(options);
+      const more = landing ? shortcuts() : [];
+      page.append(options, ...(more.length ? [h('div.bank-results.bank-home', { style: 'margin-top: var(--s6)' }, more)] : []));
       return;
     }
     // The first page also has the shortcuts, and a search box that finds any exam at once.
@@ -190,9 +197,27 @@ export default function bank(root, S, ctx) {
   }
 
   // ---------- one exam: its chapters ----------
+  // The subject page: each part as a learning path (lesson, then its questions), plus every lesson and every
+  // question to look back at. The lessons and questions load a moment after the page is drawn.
+  const steps = () => store('steps') ?? {};
+  async function wholeSet(exam) {
+    if (exam.whole) return exam.whole;
+    exam.whole = await api(window.margin.bankSet(exam.id));
+    return exam.whole;
+  }
+  const head = (label, title, back, extra) => h('header.pagehead', {}, h('div.stack', {}, h('p.label', {}, label), h('h1.h2', {}, title)), h('div.row', {}, h('button.btn.secondary.sm', { onclick: back }, iconEl('back'), t('Back')), extra ?? null));
+  // A part's learning path: its lessons in order, then any topic that has questions but no lesson.
+  const pathOf = (whole, part) => {
+    const qs = whole.questions.filter((q) => q.set === part.id);
+    const lessons = whole.lessons.filter((l) => qs.some((q) => q.topic === l.topic));
+    const topics = [...new Set([...lessons.map((l) => l.topic), ...qs.map((q) => q.topic)])];
+    return topics.map((topic) => ({ topic, lesson: lessons.find((l) => l.topic === topic) ?? null, count: qs.filter((q) => q.topic === topic).length }));
+  };
+
   function showExam(exam) {
     open = exam;
     run = null;
+    const parts = h('div.bank-parts', {}, exam.sets.map((c) => partCard(exam, c, null)));
     page.replaceChildren(
       h(
         'header.pagehead',
@@ -200,16 +225,131 @@ export default function bank(root, S, ctx) {
         h('div.stack', {}, h('p.label', {}, t('Search · practice questions')), h('h1.display', {}, L(exam.title)), h('p.small', {}, L(exam.description))),
         h('div.row', {}, h('button.btn.secondary.sm', { onclick: browse }, iconEl('back'), t('Back')), bookmarkBtn({ exam: exam.id })),
       ),
-      h('div.row', { style: 'margin-bottom: var(--s5)' }, h('button.btn.lg', { onclick: () => start(exam, exam) }, t('Practise everything'), iconEl('arrow'))),
+      h('div.row', { style: 'margin-bottom: var(--s6)' }, h('button.btn.lg', { onclick: () => start(exam, exam) }, t('Practise everything'), iconEl('arrow')), h('button.btn.secondary', { onclick: () => allLessons(exam) }, t('All explanations'))),
       h('p.label', { style: 'margin-bottom: var(--s3)' }, t('Parts')),
+      parts,
+    );
+    wholeSet(exam)
+      .then((whole) => alive && open === exam && !run && parts.replaceChildren(...exam.sets.map((c) => partCard(exam, c, whole))))
+      .catch(() => {});
+  }
+
+  function partCard(exam, part, whole) {
+    const path = whole ? pathOf(whole, part) : [];
+    const at = Math.min(steps()[part.id] ?? 0, Math.max(0, path.length - 1));
+    const lessons = path.filter((x) => x.lesson);
+    return h(
+      'section.bank-part',
+      {},
+      h('div.stack', { style: '--gap: var(--s2)' }, h('h2.h3', {}, L(part.title)), h('p.small', {}, L(part.description)), h('p.label', {}, [tn(part.count, '{n} question|{n} questions'), lessons.length ? tn(lessons.length, '{n} lesson|{n} lessons') : null].filter(Boolean).join(' · '))),
+      lessons.length
+        ? h('ol.bank-path', {}, path.map((x, i) => h('li' + (i < at ? '.done' : i === at ? '.now' : ''), {}, x.lesson ? h('button.link', { type: 'button', onclick: () => readLesson(exam, x.lesson) }, x.lesson.title) : h('span', {}, x.topic))))
+        : null,
       h(
-        'div.bank-results',
+        'div.row',
         {},
-        exam.sets.map((c) =>
-          h('button.bank-card', { onclick: () => start(exam, c) }, h('span.mtitle', {}, L(c.title)), h('span.small', {}, L(c.description)), h('span.label', {}, tn(c.count, '{n} question|{n} questions'))),
+        path.length ? h('button.btn', { onclick: () => learn(exam, part, at) }, at ? t('Continue learning') : t('Start learning'), iconEl('arrow')) : null,
+        h('button.btn.secondary', { onclick: () => start(exam, part) }, t('Practise')),
+        whole ? h('button.btn.secondary', { onclick: () => allQuestions(exam, part) }, t('All questions')) : null,
+      ),
+    );
+  }
+
+  // ---------- lessons ----------
+  const figure = (img) => h('figure.bank-figure', { role: 'img', 'aria-label': img.alt, html: img.svg });
+  const tableEl = (tb) =>
+    h('figure.bank-table', {}, h('table', {}, h('thead', {}, h('tr', {}, tb.head.map((c) => h('th', {}, c)))), h('tbody', {}, tb.rows.map((r) => h('tr', {}, r.map((c) => h('td', {}, c)))))), tb.caption ? h('figcaption.small', {}, tb.caption) : null);
+  const blocks = (l) => [
+    ...l.body.map((b) => (typeof b === 'string' ? h('p.body', {}, b) : b.h ? h('h3.h3', {}, b.h) : b.note ? h('p.bank-note', {}, b.note) : b.image ? figure(b.image) : b.table ? tableEl(b.table) : null)),
+    l.image ? figure(l.image) : null,
+  ];
+  const markRead = (l) => store('read', [...new Set([...(store('read') ?? []), l.id])]);
+
+  function readLesson(exam, l) {
+    markRead(l);
+    page.replaceChildren(head(`${L(exam.title)} · ${l.topic}`, l.title, () => showExam(exam)), h('article.bank-lesson', {}, blocks(l)));
+    window.scrollTo?.(0, 0);
+  }
+
+  async function allLessons(exam) {
+    let whole;
+    try {
+      whole = await wholeSet(exam);
+    } catch (e) {
+      return toast(e.message);
+    }
+    if (!alive) return;
+    const groups = exam.sets.map((c) => ({ part: c, lessons: pathOf(whole, c).filter((x) => x.lesson).map((x) => x.lesson) })).filter((g) => g.lessons.length);
+    const anchors = new Map();
+    const sections = groups.map((g) =>
+      h('section.bank-all', {}, h('h2.h2', {}, L(g.part.title)), ...g.lessons.map((l) => {
+        const el = h('article.bank-lesson', {}, h('p.label', {}, l.topic), h('h3.h2', {}, l.title), ...blocks(l));
+        anchors.set(l.id, el);
+        return el;
+      })),
+    );
+    page.replaceChildren(
+      head(L(exam.title), t('All explanations'), () => showExam(exam)),
+      groups.length
+        ? h('nav.bank-toc', {}, h('p.label', {}, t('Contents')), h('ol', {}, groups.flatMap((g) => g.lessons.map((l) => h('li', {}, h('button.link', { type: 'button', onclick: () => anchors.get(l.id)?.scrollIntoView({ behavior: 'smooth' }) }, l.title))))))
+        : h('div.empty', {}, h('div.stack', {}, h('h2.h2', {}, t('Nothing here yet.')), h('p.lede', {}, t('This subject has no explanations yet. Its questions still explain every answer.')))),
+      ...sections,
+    );
+    window.scrollTo?.(0, 0);
+  }
+
+  // Every question of a part with its answer and explanation, grouped by topic; each opens on a click.
+  async function allQuestions(exam, part) {
+    const whole = await wholeSet(exam).catch((e) => (toast(e.message), null));
+    if (!whole || !alive) return;
+    const qs = whole.questions.filter((q) => q.set === part.id);
+    page.replaceChildren(
+      head(L(exam.title), `${L(part.title)}: ${t('All questions')}`, () => showExam(exam)),
+      ...pathOf(whole, part).map((x) =>
+        h(
+          'section.bank-all',
+          {},
+          h('h2.h3', {}, x.topic),
+          ...qs.filter((q) => q.topic === x.topic).map((q) =>
+            h(
+              'details.bank-q',
+              {},
+              h('summary', {}, q.prompt),
+              h(
+                'div.stack',
+                {},
+                q.passage ? h('blockquote.bank-passage', {}, q.passage) : null,
+                q.image ? figure(q.image) : null,
+                h('ol.bank-q-options', {}, q.options.map((o, i) => h('li' + (i === q.answer ? '.right' : ''), {}, h('span.k', {}, String.fromCharCode(65 + i)), h('span', {}, o)))),
+                h('p.small.bank-why', {}, q.explanation),
+              ),
+            ),
+          ),
         ),
       ),
     );
+    window.scrollTo?.(0, 0);
+  }
+
+  // ---------- learning path ----------
+  // One topic at a time: its lesson, then its questions, then on to the next topic. The step is remembered per part.
+  async function learn(exam, part, at) {
+    const whole = await wholeSet(exam).catch((e) => (toast(e.message), null));
+    if (!whole || !alive) return;
+    const path = pathOf(whole, part);
+    if (at >= path.length) at = 0;
+    store('steps', { ...steps(), [part.id]: at });
+    run = { exam, unit: part, queue: [], index: 0, right: 0, done: 0, picked: null, summary: null, lessons: whole.lessons, path, at, topic: path[at].topic };
+    store('last', { exam: exam.id, set: part.id });
+    const x = path[at];
+    if (!x.lesson) return more();
+    markRead(x.lesson);
+    page.replaceChildren(
+      head(`${L(exam.title)} · ${t('Step {n} of {total}', { n: at + 1, total: path.length })}`, x.lesson.title, () => showExam(exam)),
+      h('article.bank-lesson', {}, blocks(x.lesson)),
+      h('div.row', { style: 'margin-top: var(--s6)' }, h('button.btn.lg', { onclick: more }, t('Start the questions'), iconEl('arrow'))),
+    );
+    window.scrollTo?.(0, 0);
   }
 
   // ---------- practice ----------
@@ -222,13 +362,13 @@ export default function bank(root, S, ctx) {
 
   async function more() {
     try {
-      const next = await api(window.margin.bankNext(run.unit.id, null));
+      const next = await api(window.margin.bankNext(run.unit.id, run.topic ?? null));
       if (!alive) return;
       run.queue = next.questions;
       run.index = 0;
       run.picked = null;
       run.summary = next.summary;
-      run.lessons = next.lessons ?? [];
+      if (!run.path) run.lessons = next.lessons ?? [];
     } catch (e) {
       toast(e.message);
       return open ? showExam(open) : browse();
@@ -236,16 +376,16 @@ export default function bank(root, S, ctx) {
     question();
   }
 
-  // ---------- course pages ----------
-  // A topic's page comes once, before its first question; after a wrong answer it can be opened again.
+  // ---------- lessons during practice ----------
+  // In mixed practice a topic's lesson comes once, before its first question; after a wrong answer it can be opened again.
   const lessonFor = (topic) => run.lessons.find((l) => l.topic === topic);
   const unread = (topic) => run.lessons.find((l) => l.topic === topic && !(store('read') ?? []).includes(l.id));
-  const figure = (img) => h('figure.bank-figure', { role: 'img', 'aria-label': img.alt, html: img.svg });
   function lesson(l) {
-    store('read', [...new Set([...(store('read') ?? []), l.id])]);
+    markRead(l);
     page.replaceChildren(
-      h('header.pagehead', {}, h('div.stack', {}, h('p.label', {}, `${L(run.exam.title)} · ${l.topic}`), h('h1.h2', {}, l.title)), h('button.btn.secondary.sm', { onclick: () => showExam(run.exam) }, iconEl('back'), t('Parts'))),
-      h('article.stage.bank-lesson', {}, h('div.stack', {}, ...l.body.map((para) => h('p.body', {}, para)), l.image ? figure(l.image) : null, h('div.row', {}, h('button.btn.lg', { onclick: question }, t('Continue'), iconEl('arrow'))))),
+      head(`${L(run.exam.title)} · ${l.topic}`, l.title, () => showExam(run.exam)),
+      h('article.bank-lesson', {}, blocks(l)),
+      h('div.row', { style: 'margin-top: var(--s6)' }, h('button.btn.lg', { onclick: question }, t('Continue'), iconEl('arrow'))),
     );
     window.scrollTo?.(0, 0);
   }
@@ -261,6 +401,30 @@ export default function bank(root, S, ctx) {
         h('button.btn.secondary.sm', { onclick: () => showExam(run.exam) }, iconEl('back'), t('Parts')),
       ),
     );
+    if (!q && run.path) {
+      const next = run.path[run.at + 1];
+      if (next) store('steps', { ...steps(), [run.unit.id]: run.at + 1 });
+      page.append(
+        h(
+          'div.empty',
+          {},
+          h(
+            'div.stack',
+            {},
+            h('p.label', {}, t('Step {n} of {total}', { n: run.at + 1, total: run.path.length })),
+            h('h2.h2', {}, next ? t('Topic done: {topic}', { topic: run.topic }) : t('You have finished this part.')),
+            run.done ? h('p.small', {}, t('This round: {right} of {n} right.', { right: run.right, n: run.done })) : h('p.lede', {}, t('Nothing in this topic is due right now.')),
+            h(
+              'div.row',
+              {},
+              next ? h('button.btn', { onclick: () => learn(run.exam, run.unit, run.at + 1) }, t('Next: {topic}', { topic: next.lesson?.title ?? next.topic }), iconEl('arrow')) : null,
+              h('button.btn.secondary', { onclick: () => showExam(run.exam) }, t('Back')),
+            ),
+          ),
+        ),
+      );
+      return;
+    }
     if (!q) {
       page.append(
         h(

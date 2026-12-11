@@ -1,6 +1,20 @@
 // Polski
 const p = (one, few, many) => ({ one, few, many, other: few });
 export default {
+  "All explanations": "Wszystkie wyjaśnienia",
+  "Continue learning": "Ucz się dalej",
+  "Start learning": "Zacznij naukę",
+  "Practise": "Ćwicz",
+  "All questions": "Wszystkie pytania",
+  "{n} lesson|{n} lessons": "{n} lekcja|{n} lekcji",
+  "Contents": "Spis treści",
+  "Step {n} of {total}": "Krok {n} z {total}",
+  "Start the questions": "Zacznij pytania",
+  "Topic done: {topic}": "Temat ukończony: {topic}",
+  "You have finished this part.": "Ukończyłeś tę część.",
+  "Nothing in this topic is due right now.": "W tym temacie nic teraz nie czeka.",
+  "Next: {topic}": "Dalej: {topic}",
+  "This subject has no explanations yet. Its questions still explain every answer.": "Ten przedmiot nie ma jeszcze wyjaśnień. Każde pytanie i tak wyjaśnia odpowiedź.",
   'Learn this': 'Naucz się tego',
   '"{title}" is ready to study.': '„{title}” jest gotowy do nauki.',
   '+{n} XP for a right guess': '+{n} XP za trafny strzał',

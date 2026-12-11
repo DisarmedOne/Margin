@@ -1,6 +1,20 @@
 // العربية
 const p = (zero, one, two, few, many, other) => ({ zero, one, two, few, many, other });
 export default {
+  "All explanations": "كل الشروح",
+  "Continue learning": "تابع التعلّم",
+  "Start learning": "ابدأ التعلّم",
+  "Practise": "تدرّب",
+  "All questions": "كل الأسئلة",
+  "{n} lesson|{n} lessons": "{n} درس|{n} دروس",
+  "Contents": "المحتويات",
+  "Step {n} of {total}": "الخطوة {n} من {total}",
+  "Start the questions": "ابدأ الأسئلة",
+  "Topic done: {topic}": "انتهى الموضوع: {topic}",
+  "You have finished this part.": "أنهيت هذا الجزء.",
+  "Nothing in this topic is due right now.": "لا شيء مستحق في هذا الموضوع الآن.",
+  "Next: {topic}": "التالي: {topic}",
+  "This subject has no explanations yet. Its questions still explain every answer.": "لا توجد شروح لهذه المادة بعد. لكن كل سؤال يشرح إجابته.",
   'Learn this': 'تعلّم هذا',
   '"{title}" is ready to study.': '«{title}» جاهز للدراسة.',
   '+{n} XP for a right guess': '+{n} XP لتخمين صحيح',

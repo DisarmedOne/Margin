@@ -1035,6 +1035,10 @@ window.margin = {
       lessons: qs.lessons,
     };
   }),
+  bankSet: guardBank(async (id) => {
+    const qs = await questions(id);
+    return { questions: [...qs], lessons: qs.lessons, summary: bank.summary(qs, Object.assign({}, ...Object.values(loadBank()))) };
+  }),
   bankAnswer: (id, qid, correct) => {
     if (typeof id === 'string' && typeof qid === 'string') {
       const all = loadBank();
