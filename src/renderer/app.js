@@ -343,10 +343,14 @@ async function boot() {
   // Papers or progress arrived from another device: show them, unless someone is in the middle of something.
   window.margin.onSynced?.(async () => {
     if (['level', 'exams', 'add', 'signin', 'bank'].includes(S.route.name)) return;
+    const route = S.route;
     const fresh = await api(window.margin.boot());
+    const changed = JSON.stringify([fresh.papers, fresh.profile]) !== JSON.stringify([S.papers, S.profile]);
     S.papers = fresh.papers;
     S.profile = fresh.profile;
-    render();
+    // Redraw only the page that was open when the sync came in, and only if something on it changed:
+    // a redraw resets what someone was clicking through (Search's steps, Library's scroll).
+    if (changed && S.route === route) render();
   });
 
   // The language was changed on the account page (web only).
