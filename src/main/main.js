@@ -243,7 +243,9 @@ async function completeLevel(paperId, index, result) {
   const lv = paper.levels[index];
   const p = S().profile;
   const prev = paper.progress[index];
-  const xp = Math.max(0, Math.round(result.xp || 0));
+  const num = (v, max) => (Number.isFinite(v) ? Math.min(max, Math.max(0, Math.round(v))) : 0);
+  const xp = num(result.xp, 1000);
+  result = { ...result, correct: num(result.correct, 1000), total: num(result.total, 1000) };
 
   paper.progress[index] = {
     done: true,
@@ -843,7 +845,7 @@ function registerIpc() {
   handle('papers:get', (id) => publicPaper(findPaper(id)));
   handle('papers:retry', (id) => {
     const p = findPaper(id);
-    runOutline(p);
+    if (p.status !== 'reading') runOutline(p);
     return publicPaper(p);
   });
   handle('papers:remove', async (id) => {

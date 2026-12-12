@@ -8,7 +8,7 @@ const TOP = REST.length - 1;
 // A drawing that goes with a question or lesson: { svg, alt }, or null. The SVG is put in the page as markup,
 // so only plain drawing elements and attributes pass: no scripts, styles, links, events or outside resources.
 const SVG_TAGS = new Set(['svg', 'g', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'text', 'tspan', 'title', 'defs', 'marker']);
-const SVG_ATTRS = /^(viewBox|xmlns|width|height|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|d|points|fill|stroke|stroke-width|stroke-dasharray|stroke-linecap|stroke-linejoin|opacity|fill-opacity|transform|font-size|font-weight|font-style|text-anchor|dominant-baseline|dx|dy|id|marker-end|marker-start|markerWidth|markerHeight|refX|refY|orient|class|role|aria-label|aria-hidden)$/;
+const SVG_ATTRS = /^(viewBox|xmlns|width|height|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|d|points|fill|stroke|stroke-width|stroke-dasharray|stroke-linecap|stroke-linejoin|opacity|fill-opacity|transform|font-size|font-weight|font-style|text-anchor|dominant-baseline|dx|dy|marker-end|marker-start|markerWidth|markerHeight|refX|refY|orient|class|role|aria-label|aria-hidden)$/;
 function image(v) {
   if (v == null) return undefined;
   const svg = typeof v?.svg === 'string' ? v.svg.trim() : '';

@@ -3,6 +3,7 @@ const { app } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
+const UUID = /^[0-9a-f-]{36}$/i;
 const root = () => path.join(app.getPath('userData'), 'data');
 const file = () => path.join(root(), 'state.json');
 
@@ -50,6 +51,10 @@ const store = {
         settings: { ...base.settings, ...saved.settings },
         profile: { ...base.profile, ...saved.profile },
       };
+      // Valid JSON of the wrong shape (or a paper id that is not a UUID) must not crash boot or name a folder.
+      for (const k of ['papers', 'cards', 'removedCards', 'guestPapers', 'exams']) if (!Array.isArray(this.state[k])) this.state[k] = base[k];
+      for (const k of ['gone', 'bank']) if (!this.state[k] || typeof this.state[k] !== 'object' || Array.isArray(this.state[k])) this.state[k] = base[k];
+      this.state.papers = this.state.papers.filter((p) => p && typeof p === 'object' && UUID.test(p.id));
     } catch (e) {
       if (e.code !== 'ENOENT') {
         // Keep the unreadable file instead of silently overwriting it.
@@ -71,7 +76,8 @@ const store = {
   save() {
     this.onSave?.();
     // Serialise writes; write to a temp file then rename so a crash never leaves half a file.
-    this._queue = this._queue.then(async () => {
+    // A failed write must not poison the queue: later saves still run.
+    this._queue = this._queue.catch(() => {}).then(async () => {
       const tmp = `${file()}.tmp`;
       await fs.writeFile(tmp, JSON.stringify(this.state));
       await fs.rename(tmp, file());
@@ -80,6 +86,7 @@ const store = {
   },
 
   paperDir(id) {
+    if (!UUID.test(id)) throw new Error('Bad paper id.');
     return path.join(root(), 'papers', id);
   },
 

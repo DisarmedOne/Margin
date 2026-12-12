@@ -336,18 +336,21 @@ const sessionOf = (r) => ({ access_token: r.access_token, refresh_token: r.refre
   const back = new URLSearchParams(location.hash.slice(1));
   if (!back.get('access_token') && !back.get('error')) return;
   history.replaceState(null, '', location.pathname + location.search);
-  try {
-    const access = back.get('access_token');
-    const claims = JSON.parse(atob(access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    if (!claims.email || !back.get('refresh_token')) return;
-    S.account = { email: claims.email, session: { access_token: access, refresh_token: back.get('refresh_token'), expires_at: Number(back.get('expires_at')) || claims.exp } };
-    writeSession({ email: S.account.email, session: S.account.session });
-    const other = claim();
-    save();
-    if (other) location.reload();
-  } catch {
-    /* a failed sign-in leaves the sign-in screen as it was */
-  }
+  (async () => {
+    try {
+      const access = back.get('access_token');
+      // The address is not proof of anything: ask the server who this token belongs to before trusting it.
+      const who = await auth('user', null, access, 'GET');
+      if (!who?.email || !back.get('refresh_token')) return;
+      S.account = { email: who.email, session: { access_token: access, refresh_token: back.get('refresh_token'), expires_at: Number(back.get('expires_at')) || JSON.parse(atob(access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp } };
+      writeSession({ email: S.account.email, session: S.account.session });
+      const other = claim();
+      save();
+      if (other) location.reload();
+    } catch {
+      /* a failed sign-in leaves the sign-in screen as it was */
+    }
+  })();
 })();
 // The Android app is sent back here by Chrome with a code, traded for a session using the secret kept here.
 if (window.Capacitor?.isNativePlatform?.()) {
@@ -949,7 +952,7 @@ window.margin = {
   getPaper: handle((id) => publicPaper(findPaper(id))),
   retryPaper: handle((id) => {
     const p = findPaper(id);
-    runOutline(p);
+    if (p.status !== 'reading') runOutline(p);
     return publicPaper(p);
   }),
   removePaper: handle(async (id) => {
