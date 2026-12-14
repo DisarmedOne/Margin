@@ -11,7 +11,7 @@ const dateOf = (p) => (p.expiresAt ? longDate(p.expiresAt) : '');
 // One "Ends" line when every plan ends the same day, otherwise one line for each app.
 function dates(plans) {
   const together = plans.every((p) => dateOf(p) === dateOf(plans[0]));
-  const lines = together ? [[plans[0].renews ? t('Renews') : t('Ends'), plans[0]]] : plans.map((p) => [p.unlimited ? NAMES[p.product] : `${NAMES[p.product]} Pro`, p]);
+  const lines = together ? [[plans[0].renews ? t('Renews') : t('Ends'), plans[0]]] : plans.map((p) => [NAMES[p.product], p]);
   return h(
     'dl.plan-dates',
     {},
@@ -34,7 +34,7 @@ function dates(plans) {
 // What the account holds in this app, in a word or two. null means the free plan.
 export function proName(plans) {
   if (!plans.some((p) => p.product === APP)) return null;
-  return plans.length === Object.keys(NAMES).length ? 'Max' : `${NAMES[APP]} Pro`;
+  return 'Steelfable Pro';
 }
 
 // sync is null when nobody is signed in. A plan that cannot be read is never shown as free.
@@ -76,7 +76,7 @@ export function planCard({ title, sync, gives, free, upgrade }) {
     show(
       'pro-card pro',
       h('p.plan-name', {}, pro ?? t('Unlimited papers')),
-      h('p.small', {}, pro === 'Max' ? t('Pro in Margin, Indent and Fluent.') : gives),
+      h('p.small', {}, plans.length === Object.keys(NAMES).length ? t('Pro in Margin, Indent and Fluent.') : gives),
       dates(noLimit ? [{ product: 'margin', expiresAt: null, unlimited: true }, ...plans] : plans),
     );
   }

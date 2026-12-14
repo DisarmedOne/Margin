@@ -1107,14 +1107,14 @@ window.margin = {
 
   // Parts of the desktop app that have no meaning in a browser
   listExams: handle(listExams),
-  saveExam: handle(proOnly('Exam mode is part of Margin Pro.', saveExam)),
+  saveExam: handle(proOnly('Exam mode is part of Steelfable Pro.', saveExam)),
   removeExam: handle((id) => {
     S.gone[id] = Date.now();
     S.exams = S.exams.filter((e) => e.id !== id);
     save();
     return true;
   }),
-  examQuestions: handle(proOnly('Exam mode is part of Margin Pro.', (id) => exam.pickQuestions(findExam(id), S.papers))),
+  examQuestions: handle(proOnly('Exam mode is part of Steelfable Pro.', (id) => exam.pickQuestions(findExam(id), S.papers))),
   finishExam: handle(finishExam), // not guarded: an exam already taken is never thrown away
   proCheck: handle((route) => (['exams', 'dump'].includes(route?.name) ? proLocked() : false)),
   listGroups: group('list'),

@@ -938,11 +938,11 @@ function registerIpc() {
   group('groups:code', 'replaceCode');
   group('groups:delete', 'remove');
   handle('exam:list', listExams);
-  handle('exam:save', proOnly('Exam mode is part of Margin Pro.', saveExam));
+  handle('exam:save', proOnly('Exam mode is part of Steelfable Pro.', saveExam));
   handle('exam:remove', removeExam);
-  handle('exam:questions', proOnly('Exam mode is part of Margin Pro.', (id) => exam.pickQuestions(findExam(id), S().papers)));
+  handle('exam:questions', proOnly('Exam mode is part of Steelfable Pro.', (id) => exam.pickQuestions(findExam(id), S().papers)));
   handle('exam:finish', finishExam); // not guarded: an exam already taken is never thrown away
-  handle('cards:export', proOnly('Exporting flashcards is part of Margin Pro.', exportCards));
+  handle('cards:export', proOnly('Exporting flashcards is part of Steelfable Pro.', exportCards));
   handle('pro:check', (route) => (['exams', 'dump'].includes(route?.name) ? proLocked() : false));
   handle('cards:list', deckView);
   handle('cards:save', saveCard);
