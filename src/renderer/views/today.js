@@ -1,6 +1,7 @@
 import { h, iconEl, api } from '../ui.js';
 import { t, tn } from '../i18n.js';
 import { savedShortcuts } from './bank.js';
+import { myCentralExams, daysTo } from '../central-exams.js';
 
 const done = (p, ch) => !!p.progress?.[ch]?.done;
 const nextChapter = (p) => p.outline.chapters.findIndex((_, ch) => !done(p, ch));
@@ -37,6 +38,11 @@ export default function today(root, S, ctx) {
     return list;
   };
 
+  // With no exam of their own planned, a learner in their exam year sees their next central exam.
+  const nextCentral = () => {
+    const x = myCentralExams()?.exams.find((e) => daysTo(e.date) >= 0);
+    return x ? { x, days: daysTo(x.date) } : null;
+  };
   const examTile = (exam) =>
     exam
       ? tile(
@@ -45,6 +51,13 @@ export default function today(root, S, ctx) {
           bar(exam.finished, Math.max(1, exam.total)),
           h('p.small', {}, t('{done} of {total} chapters finished', { done: exam.finished, total: exam.total })),
         )
+      : nextCentral()
+        ? (({ x, days }) =>
+            tile(
+              t('Next exam'),
+              h('p.big', {}, tn(days, '{n} day|{n} days'), h('small', {}, ` ${t('to {exam}', { exam: t('{subject} central exam', { subject: x.subject }) })}`)),
+              h('div', {}, h('button.btn.sm.secondary', { onclick: () => ctx.go({ name: 'exams' }) }, t('All your exam dates'))),
+            ))(nextCentral())
       : tile(t('Next exam'), h('p.small', {}, t('Add an exam date and Margin plans each day for you.')), h('div', {}, h('button.btn.sm.secondary', { onclick: () => ctx.go({ name: 'exams' }) }, t('Add an exam'))));
 
   const groupTile = (group) => {

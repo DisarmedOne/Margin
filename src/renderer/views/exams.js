@@ -1,5 +1,6 @@
 import { h, iconEl, api, toast, plain, rich, sound } from '../ui.js';
 import { t, tn, getLang } from '../i18n.js';
+import { myCentralExams, daysTo } from '../central-exams.js';
 
 // "Wednesday 11 March" in the chosen language. Built from parts so the day never shifts with the time zone.
 const longDate = (key) => {
@@ -48,11 +49,54 @@ export default function exams(root, S, ctx) {
   const paperTitle = (id) => plain(S.papers.find((p) => p.id === id)?.outline?.title ?? '');
   const chapterTitle = (id, ch) => plain(S.papers.find((p) => p.id === id)?.outline?.chapters[ch]?.title ?? '');
 
+  // ---------- the central exams, from the Me page ----------
+  // For learners in one of the two exam years of a Dutch secondary school: their own subjects' dates.
+  function centralExams() {
+    const ce = myCentralExams();
+    if (!ce) return null;
+    const ready = S.papers.some((p) => p.status === 'ready');
+    const rows = ce.exams.filter((x) => daysTo(x.date) >= 0);
+    const short = (key) => {
+      const [y, m, d] = key.split('-').map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString(getLang(), { day: 'numeric', month: 'long' });
+    };
+    return h(
+      'section.ce',
+      {},
+      h('p.label', {}, t('Central exam {year}', { year: ce.year })),
+      ce.later
+        ? h('p.body', {}, t('Your central exams are in May {year}. The dates show here once the timetable is out.', { year: ce.year }))
+        : rows.length
+          ? h(
+              'ul.ce-list',
+              {},
+              rows.map((x) =>
+                h(
+                  'li',
+                  {},
+                  h('span.stack', { style: '--gap: 2px' }, h('b', {}, x.subject), h('span.small', {}, `${longDate(x.date)} · ${x.start}–${x.end}`)),
+                  h('span.label.when', {}, countdown(daysTo(x.date))),
+                  ready ? h('button.btn.secondary.sm', { type: 'button', onclick: () => form({ name: t('{subject} central exam', { subject: x.subject }), date: x.date }) }, t('Plan')) : null,
+                ),
+              ),
+            )
+          : ce.flex.length
+            ? null
+            : h('p.small', {}, t('None of your subjects has a central exam on a fixed day. Check your subjects on the Me page.')),
+      ce.flex.length && !ce.later
+        ? h('p.small', {}, t('{subjects}: your school picks the day, between {from} and {to}.', { subjects: ce.flex.join(', '), from: short(ce.window[0]), to: short(ce.window[1]) }))
+        : null,
+      h('p.small.ce-source', {}, t('From the official timetable.'), ' ', h('a', { href: `https://www.examenblad.nl/${ce.year}/examenrooster`, target: '_blank', rel: 'noopener' }, 'examenblad.nl')),
+    );
+  }
+
   // ---------- list ----------
   function overview() {
     const ready = S.papers.some((p) => p.status === 'ready');
+    const ce = centralExams();
     if (!list.length) {
       page.replaceChildren(
+        ce ?? '',
         h(
           'div.empty',
           {},
@@ -60,7 +104,7 @@ export default function exams(root, S, ctx) {
             'div.stack',
             {},
             h('p.label', {}, t('Exams')),
-            h('h1.display', {}, t('No exam on the calendar.')),
+            h('h1.display', {}, ce ? t('Plan your studying.') : t('No exam on the calendar.')),
             h('p.lede', {}, t('Pick a date and the papers on it. Margin tells you what to study each day, and ends with a practice exam.')),
             ready ? null : h('p.body', {}, t('Add a paper to your library first.')),
             h(
@@ -88,6 +132,7 @@ export default function exams(root, S, ctx) {
     }
     page.replaceChildren(
       head(t('Exams'), t('Your exams'), ready ? h('button.btn', { onclick: () => form() }, iconEl('plus'), t('New exam')) : null),
+      ce ?? '',
       h(
         'ul.examlist',
         {},
@@ -115,12 +160,12 @@ export default function exams(root, S, ctx) {
     const ready = S.papers.filter((p) => p.status === 'ready');
     const name = h('input.input', { type: 'text', maxlength: '80', value: exam?.name ?? '', placeholder: t('For example: Psychology midterm'), id: 'exam-name' });
     const date = h('input.input', { type: 'date', min: dayInput(0), value: exam?.date ?? dayInput(14), id: 'exam-date', style: 'max-width: 220px' });
-    const boxes = ready.map((p) => h('input', { type: 'checkbox', value: p.id, checked: exam ? exam.paperIds.includes(p.id) : ready.length === 1 }));
+    const boxes = ready.map((p) => h('input', { type: 'checkbox', value: p.id, checked: exam?.paperIds ? exam.paperIds.includes(p.id) : ready.length === 1 }));
     const err = h('p.error-text', { role: 'alert' });
-    const submit = h('button.btn', { type: 'submit' }, exam ? t('Save changes') : t('Make my plan'));
+    const submit = h('button.btn', { type: 'submit' }, exam?.id ? t('Save changes') : t('Make my plan'));
     page.replaceChildren(
       back(),
-      head(t('Exams'), exam ? t('Edit exam') : t('New exam')),
+      head(t('Exams'), exam?.id ? t('Edit exam') : t('New exam')),
       h(
         'form.examform',
         {

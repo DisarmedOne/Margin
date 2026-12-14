@@ -874,39 +874,39 @@ body.no-sidebar .sidebar { display: none; }
 .today-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s4); align-items: center; padding: var(--s4) 0; border-bottom: 1px solid var(--rule); }
 .today-steps li > svg { width: 16px; height: 16px; color: var(--ink-3); }
 
-/* pop-up calculator, bottom right: a dark calculator body with a light screen in both themes, like the real thing */
+/* pop-up calculator, bottom right: a graphing calculator's layout in Margin's own flat style */
 .calc { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 30; display: grid; justify-items: end; gap: var(--s2); }
-.calc-panel { --body: #26272b; --key: #3a3b40; --key-hi: #4a4b51; --num: #e8e6e0; --num-ink: #1a1917; --op: #55565d; --label: #f2f1ee; --alt: #8fb8e8;
-  width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 110px); overflow-y: auto; padding: 14px 14px 18px; background: var(--body); border: 1px solid #111; border-radius: 18px 18px 28px 28px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); }
-.calc button:not(.btn) { min-height: 28px; padding: 0 4px; font: 600 12px var(--sans); color: var(--label); background: var(--key); border: 0; border-radius: 8px; box-shadow: 0 2px 0 #111; cursor: pointer; }
-.calc button:not(.btn):hover { background: var(--key-hi); }
-.calc button:not(.btn):active { transform: translateY(1px); box-shadow: 0 1px 0 #111; }
-.calc-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 10px; }
-.calc-tabs button[aria-pressed='true'] { background: var(--num); color: var(--num-ink); }
-.calc-body { display: grid; gap: 10px; }
-.calc-screen { display: grid; gap: 2px; padding: 8px 10px; background: #dfe3d6; color: #1c1f1a; border: 6px solid #111; border-radius: 6px; }
+.calc-panel { width: min(340px, calc(100vw - 32px)); max-height: calc(100vh - 110px); overflow-y: auto; padding: var(--s3); background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--radius); }
+.calc button:not(.btn) { min-height: 28px; padding: 0 4px; font: 500 12px var(--mono); color: var(--ink); background: transparent; border: 1px solid var(--rule); border-radius: var(--radius); cursor: pointer; }
+.calc button:not(.btn):hover { border-color: var(--ink); }
+.calc-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: var(--s2); }
+.calc-tabs button[aria-pressed='true'] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.calc-body { display: grid; gap: var(--s2); }
+.calc-screen { display: grid; gap: 2px; padding: var(--s2) var(--s3); background: var(--bg); border: 1px solid var(--rule-strong); border-radius: var(--radius); }
 .calc-history { display: grid; gap: 0; }
-.calc-history button:not(.btn) { min-height: 20px; background: transparent; box-shadow: none; text-align: right; color: #5d6358; font: 12px var(--mono); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.calc-history button:not(.btn):hover { background: rgba(0, 0, 0, 0.06); }
-.calc-input { width: 100%; height: 34px; padding: 0; font: 16px var(--mono); text-align: left; color: inherit; background: transparent; border: 0; outline: none; caret-color: currentColor; }
+.calc-history button:not(.btn) { min-height: 20px; border: 0; text-align: right; color: var(--ink-3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.calc-input { width: 100%; height: 32px; padding: 0; font: 16px var(--mono); text-align: left; color: var(--ink); background: transparent; border: 0; outline: none; }
 .calc-result { display: block; min-height: 28px; text-align: right; font: 600 22px var(--mono); overflow-wrap: anywhere; user-select: text; }
-.calc-memory { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-.calc-memory button:not(.btn) { min-height: 20px; font-size: 11px; border-radius: 10px; background: var(--op); }
-.calc-keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px 8px; }
+.calc-memory { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.calc-memory button:not(.btn) { min-height: 22px; font-size: 11px; color: var(--ink-2); }
+.calc-keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px 6px; }
 .calc-key { display: grid; gap: 1px; }
-.calc-alt { min-height: 12px; font: 600 9px/12px var(--sans); text-align: left; padding-left: 2px; color: var(--alt); white-space: nowrap; overflow: hidden; }
-.calc-keys.second .calc-alt { color: #fff; text-decoration: underline; text-decoration-color: var(--alt); }
-.calc button.second { background: #4f86c6; }
-.calc button.second.on, .calc button.second:hover { background: #6fa1db; }
-.calc button.num { min-height: 36px; font: 600 16px var(--sans); color: var(--num-ink); background: var(--num); }
-.calc button.num:hover { background: #fff; }
-.calc button.op { min-height: 36px; font-size: 17px; background: var(--op); }
-.calc .calc-keys > :nth-child(-n + 15) button { min-height: 26px; }
-.calc button.go { background: var(--op); font-size: 11px; }
+.calc-alt { min-height: 12px; font: 500 9px/12px var(--mono); padding-left: 2px; color: var(--accent); white-space: nowrap; overflow: hidden; }
+.calc-keys.second .calc-alt { font-weight: 700; text-decoration: underline; }
+.calc button.second { color: var(--accent); border-color: var(--accent); }
+.calc button.second.on { background: var(--accent); color: var(--on-ink); }
+.calc button.num { min-height: 36px; font: 600 16px var(--mono); background: var(--bg); border-color: var(--rule-strong); }
+.calc button.op { min-height: 36px; font-size: 16px; background: var(--sunken); }
+.calc button.go { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .calc-formula { display: flex; align-items: center; gap: var(--s2); font: 600 15px var(--mono); }
 .calc-formula span { white-space: nowrap; }
-.calc-graph { width: 100%; height: auto; color: #1c1f1a; border-top: 1px solid rgba(0, 0, 0, 0.2); }
-.calc-zeros { font: 12px var(--mono); color: #3f443b; user-select: text; }
+.calc-graph { width: 100%; height: auto; color: var(--ink); border-top: 1px solid var(--rule); }
+.calc-zeros { font: 12px var(--mono); color: var(--ink-2); user-select: text; }
+/* the central exams on the Exams page */
+.ce { display: grid; gap: var(--s3); max-width: 760px; margin-bottom: var(--s7); }
+.ce-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.ce-list li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: var(--s4); padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
+.ce-source a { color: inherit; }
 .paper-source { display: grid; gap: var(--s2); max-width: 760px; margin: var(--s4) 0; }
 .paper-ai { color: var(--ink-2); }
 /* Me: the about-you steps and the marks table. */
