@@ -881,6 +881,7 @@ function registerIpc() {
       lessons: questions.lessons,
     };
   });
+  handle('exam:mark', (job) => remote.mark({ prompt: String(job?.prompt), model: job?.model, points: job?.points, answer: String(job?.answer).slice(0, 3000) }));
   // A full practice exam. bankFile checks the file name.
   handle('bank:paper', async (file) => {
     const paper = bank.cleanPaper(await bankFile(String(file)));

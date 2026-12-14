@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('margin', {
   bankNext: (id, topic) => call('bank:next', id, topic),
   bankSet: (id) => call('bank:set', id),
   bankPaper: (file) => call('bank:paper', file),
+  markAnswer: (job) => call('exam:mark', job),
   bankAnswer: (id, qid, correct) => call('bank:answer', id, qid, correct),
   reportAi: (text) => call('ai:report', text),
   bankReport: (id, qid, note) => call('bank:report', id, qid, note),

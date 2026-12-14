@@ -456,6 +456,7 @@ const remote = {
   outline: (doc) => post('/v1/outline', { doc }),
   level: (doc, outline, index) => post('/v1/level', { doc, outline: { chapters: outline.chapters }, index }),
   grade: (job) => post('/v1/grade', job),
+  mark: (job) => post('/v1/mark', job),
 };
 
 // ---------- Papers ----------
@@ -1037,6 +1038,7 @@ window.margin = {
       lessons: qs.lessons,
     };
   }),
+  markAnswer: handle((job) => remote.mark({ prompt: String(job.prompt), model: job.model, points: job.points, answer: String(job.answer).slice(0, 3000) })),
   bankPaper: guardBank(async (file) => {
     const paper = bank.cleanPaper(await bankFile(String(file)));
     if (!paper) throw new Error('bad paper');

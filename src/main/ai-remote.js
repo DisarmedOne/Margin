@@ -34,5 +34,6 @@ async function post(path, job) {
 const outline = (doc) => post('/v1/outline', { doc });
 const level = (doc, outlineData, index) => post('/v1/level', { doc, outline: { chapters: outlineData.chapters }, index });
 const grade = (job) => post('/v1/grade', job);
+const mark = (job) => post('/v1/mark', job);
 
-module.exports = { outline, level, grade, setOptions, setAuth };
+module.exports = { outline, level, grade, mark, setOptions, setAuth };

@@ -1,7 +1,8 @@
 import { h, api, toast } from '../ui.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, getLang } from '../i18n.js';
 import { reportBtn } from '../report.js';
 import { calculator } from '../calculator.js';
+import { proWall } from '../pro-wall.js';
 
 // A full practice exam on one page, with a clock. Multiple choice is marked by the app, open questions by
 // the learner against the model answer, like a marking scheme. Answers are kept on this device until the
@@ -15,8 +16,8 @@ const read = (id) => {
   }
 };
 
-// The Dutch mark, main rule with N-term 1.0.
-const grade = (score, max) => (Math.round((9 * Math.min(score, max) / max + 1) * 10) / 10).toFixed(1).replace('.', ',');
+// The Dutch mark: a real exam's own conversion table, otherwise the main rule with N-term 1.0.
+const grade = (score, max, marks) => marks?.[Math.min(score, max)]?.toFixed(1).replace('.', ',') ??  (Math.round((9 * Math.min(score, max) / max + 1) * 10) / 10).toFixed(1).replace('.', ',');
 
 const time = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -54,6 +55,11 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
       toast(t('Your answers could not be saved on this device.'));
     }
   };
+  const L = (n) => n?.[getLang()] ?? n?.en ?? '';
+  const source = () =>
+    paper.official
+      ? h('div.paper-source', {}, h('p.small', {}, paper.official.source), h('div.row', {}, paper.official.links.map((l) => h('a.btn.secondary.sm', { href: l.url, target: '_blank', rel: 'noopener' }, L(l.label)))))
+      : null;
   const left = () => state.started + paper.minutes * 60e3 - Date.now();
   const head = (extra) =>
     h('header.pagehead', {}, h('div.stack', {}, h('p.label', {}, examTitle), h('h1.h2', {}, title)), h('div.row', {}, h('button.btn.secondary.sm', { type: 'button', onclick: back }, t('Back')), extra ?? null));
@@ -66,7 +72,7 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
         { style: 'max-width: 640px' },
         h('p.lede', {}, [tn(questions.length, '{n} question|{n} questions'), tn(max, '{n} point|{n} points'), tn(paper.minutes, '{n} minute|{n} minutes')].join(' · ')),
         h('p.body', {}, t('Have a calculator and paper ready. The clock keeps running if you leave. Your answers are saved on this device.')),
-        h('p.small', {}, t('A practice exam in the style of the central exam, not an official one.')),
+        paper.official ? source() : h('p.small', {}, t('A practice exam in the style of the central exam, not an official one.')),
         h('div.row', {}, h('button.btn.lg', { type: 'button', onclick: () => ((state = { started: Date.now(), answers: {}, marks: {}, handed: false }), save(), sheet()) }, t('Start the exam'))),
       ),
     );
@@ -121,7 +127,7 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
       return h('div.paper-q', {}, ...questionHead(q, n), box, report(q));
     };
     const bar = h('div.paper-bar', {}, clock, count, twice('.sm', t('Hand in'), t('Press again to hand in'), handIn));
-    page.replaceChildren(head(), bar, ...tasks(draw), h('div.row', {}, twice('.lg', t('Hand in'), t('Press again to hand in'), handIn)), ...(sums ? [calculator()] : []));
+    page.replaceChildren(head(), bar, source(), ...tasks(draw), h('div.row', {}, twice('.lg', t('Hand in'), t('Press again to hand in'), handIn)), ...(sums ? [calculator()] : []));
     tally();
     const tick = setInterval(() => {
       if (!bar.isConnected || state.handed) return clearInterval(tick);
@@ -141,6 +147,29 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
     results();
   }
 
+  // Pro: Margin marks the answer against the model; the points it gives can still be changed by hand.
+  function aiMark(q, marks) {
+    const out = h('p.small.paper-ai', {}, state.ai?.[q.id] ?? '');
+    const btn = h('button.btn.secondary.sm', { type: 'button' }, t('Mark with AI'));
+    btn.onclick = async () => {
+      btn.disabled = true;
+      btn.textContent = t('Marking…');
+      try {
+        const r = await api(window.margin.markAnswer({ prompt: [q.text, q.prompt].filter(Boolean).join('\n'), model: q.model, points: q.points, answer: state.answers[q.id] }));
+        (state.ai ??= {})[q.id] = `${t('AI: {n} of {max}', { n: r.points, max: q.points })}. ${r.feedback}`;
+        out.textContent = state.ai[q.id];
+        marks[r.points]?.click();
+        btn.remove();
+      } catch (e) {
+        if (e.code === 'PRO') return proWall(() => window.margin.openPricing());
+        btn.disabled = false;
+        btn.textContent = t('Mark with AI');
+        toast(e.message);
+      }
+    };
+    return h('div.stack', { style: '--gap: var(--s2)' }, state.ai?.[q.id] ? null : h('div.row', {}, btn), out);
+  }
+
   function results() {
     const points = (q) => (q.options ? (state.answers[q.id] === q.answer ? q.points : 0) : state.marks[q.id]);
     const total = h('div.paper-score');
@@ -148,8 +177,8 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
       const open = questions.filter((q) => points(q) === undefined).length;
       const score = questions.reduce((n, q) => n + (points(q) ?? 0), 0);
       total.replaceChildren(
-        h('p.h2', {}, open ? tn(open, '{n} answer left to mark|{n} answers left to mark') : t('Your mark: {grade}', { grade: grade(score, max) })),
-        h('p.small', {}, `${score} / ${max} · ${t('The mark is an estimate: the real conversion table differs each year.')}`),
+        h('p.h2', {}, open ? tn(open, '{n} answer left to mark|{n} answers left to mark') : t('Your mark: {grade}', { grade: grade(score, max, paper.marks) })),
+        h('p.small', {}, `${score} / ${max} · ${paper.marks ? t('Mark from the official conversion table of this exam.') : t('The mark is an estimate: the real conversion table differs each year.')}`),
       );
     };
     const draw = (q, n) => {
@@ -188,11 +217,12 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
         h('p.label', {}, t('Model answer')),
         h('ul.paper-model', {}, q.model.map((line) => h('li', {}, line))),
         h('div.row', {}, h('span.small', {}, t('How many points do you give yourself?')), marks),
+        state.answers[q.id] ? aiMark(q, marks) : null,
         report(q),
       );
     };
     tally();
-    page.replaceChildren(head(twice('.secondary.sm', t('Start again'), t('Press again to clear your answers'), () => ((state = null), localStorage.removeItem(key(paper.id)), intro()))), total, ...tasks(draw));
+    page.replaceChildren(head(twice('.secondary.sm', t('Start again'), t('Press again to clear your answers'), () => ((state = null), localStorage.removeItem(key(paper.id)), intro()))), total, source(), ...tasks(draw));
     window.scrollTo?.(0, 0);
   }
 

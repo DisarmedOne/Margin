@@ -18,3 +18,23 @@ test('the calculator works out school sums and refuses nonsense', async () => {
   assert.deepEqual(zeros(f('x² - 4'), -10, 10), [-2, 2]);
   assert.deepEqual(zeros(f('1/x'), -10, 10), []);
 });
+
+test('pass rules: what a pupil needs and whether the marks pass', async () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../renderer/pass-rules.js'), 'utf8');
+  const { finalMark, needed, outcome } = await import(`data:text/javascript,${encodeURIComponent(source)}`);
+  assert.equal(finalMark(5.4, 5.6), 6);
+  assert.equal(finalMark(5.4, 5.5), 5); // 5.45 rounds down
+  assert.equal(finalMark(6.6, null), 7);
+  assert.equal(needed(6.4, 6), 4.6);
+  assert.equal(needed(5.0, 6), 6.0);
+  assert.equal(needed(2.0, 7), null);
+  assert.equal(needed(9.0, 6), 2.0);
+  const s = (name, se, ce) => ({ name, se, ce, exam: true });
+  assert.equal(outcome('havo', [s('Nederlands', 6, 6), s('Engels', 6, 6), s('Wiskunde A', 6, 6)]).passed, true);
+  assert.deepEqual(outcome('havo', [s('Nederlands', 7, 5.4), s('Engels', 7, 5.4), s('Economie', 7, 5.4)]).reasons, ['ce-average']);
+  assert.deepEqual(outcome('havo', [s('Nederlands', 5, 5), s('Engels', 5, 5), s('Economie', 8, 8), s('Biologie', 9, 9)]).reasons, ['core']);
+  assert.equal(outcome('vmbo-gt', [s('Nederlands', 6, 6), s('Engels', 4, 4), s('Economie', 7, 7)]).passed, true); // one 4 with a 7
+  assert.equal(outcome('vmbo-gt', [s('Nederlands', 6, 6), s('Engels', 4, 4), s('Economie', 6, 6)]).passed, false);
+  assert.deepEqual(outcome('vmbo-gt', [s('Nederlands', 4, 4), s('Engels', 7, 7)]).reasons, ['dutch']); // the 4 alone is allowed with a 7, Dutch is not
+  assert.equal(outcome('havo', [s('Nederlands', 6, null)]).done, false);
+});

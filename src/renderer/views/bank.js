@@ -235,7 +235,7 @@ export default function bank(root, S, ctx) {
       ),
       h('div.row', { style: 'margin-bottom: var(--s6)' }, h('button.btn.lg', { onclick: () => start(exam, exam) }, t('Practise everything'), iconEl('arrow')), h('button.btn.secondary', { onclick: () => allLessons(exam) }, t('All explanations'))),
       exam.papers ? h('p.label', { style: 'margin-bottom: var(--s3)' }, t('Practice exams')) : null,
-      exam.papers ? h('div.bank-parts', { style: 'margin-bottom: var(--s6)' }, exam.papers.map((p) => card(L(p.title), [h('span.label', {}, [p.pro ? 'Pro' : t('Free'), tn(p.questions, '{n} question|{n} questions'), tn(p.minutes, '{n} minute|{n} minutes')].join(' · '))], () => openPaper(exam, p)))) : null,
+      exam.papers ? h('div.bank-parts', { style: 'margin-bottom: var(--s6)' }, exam.papers.map((p) => card(L(p.title), [h('span.label', {}, [p.official ? t('Official exam') : p.pro ? 'Pro' : t('Free'), tn(p.questions, '{n} question|{n} questions'), tn(p.minutes, '{n} minute|{n} minutes')].join(' · '))], () => openPaper(exam, p)))) : null,
       h('p.label', { style: 'margin-bottom: var(--s3)' }, t('Parts')),
       parts,
     );

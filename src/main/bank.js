@@ -93,7 +93,11 @@ function cleanPaper(p) {
     str(q?.id, 60) && !ids.has(q.id) && !!ids.add(q.id) && str(q.prompt, 1200) && (q.text == null || str(q.text, 1500)) && Number.isInteger(q.points) && q.points >= 1 && q.points <= 5 &&
     (q.options ? list(q.options, 2) && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length : list(q.model, 1));
   if (tasks.length !== p.contexts.length || !p.contexts.every((c) => Array.isArray(c.questions) && c.questions.length && c.questions.every(ok))) return null;
-  return { id: p.id, title, minutes: p.minutes, contexts: p.contexts.map((c, i) => ({ id: tasks[i].id, title: tasks[i].title, body: tasks[i].body, questions: c.questions })) };
+  // A real exam: its source line, links to the official PDFs, and the score-to-mark table.
+  const links = (p.official?.links ?? []).filter((x) => name(x?.label) && /^https:\/\/www\.examenblad\.nl\/[\w\/.-]+$/.test(x.url)).map((x) => ({ label: name(x.label), url: x.url }));
+  const official = p.official && str(p.official.source, 400) ? { source: p.official.source.trim(), links } : undefined;
+  const marks = Array.isArray(p.marks) && p.marks.every((m) => typeof m === 'number' && m >= 1 && m <= 10) ? p.marks : undefined;
+  return { id: p.id, title, minutes: p.minutes, ...(official && { official }), ...(marks && { marks }), contexts: p.contexts.map((c, i) => ({ id: tasks[i].id, title: tasks[i].title, body: tasks[i].body, questions: c.questions })) };
 }
 
 // A name that may be shown in several languages: { en: '...', nl: '...' }. English is required.
@@ -118,7 +122,7 @@ function cleanIndex(index) {
       const filters = Object.fromEntries(Object.entries(e.filters && typeof e.filters === 'object' ? e.filters : {}).filter(([g, v]) => key(g) && Array.isArray(v)).map(([g, v]) => [g, v.filter(key)]));
       const papers = (Array.isArray(e.papers) ? e.papers : [])
         .filter((p) => key(p?.id) && /^[a-z0-9-]{1,60}\.json$/.test(p.file) && name(p.title))
-        .map((p) => ({ id: p.id, file: p.file, title: name(p.title), minutes: Number(p.minutes) || 0, pro: p.pro === true, points: Number(p.points) || 0, questions: Number(p.questions) || 0 }));
+        .map((p) => ({ id: p.id, file: p.file, title: name(p.title), minutes: Number(p.minutes) || 0, pro: p.pro === true, official: p.official === true, points: Number(p.points) || 0, questions: Number(p.questions) || 0 }));
       return { id: e.id, title: name(e.title), description: name(e.description, 300) ?? {}, filters, count: sets.reduce((n, s) => n + s.count, 0), sets, ...(papers.length && { papers }) };
     })
     .filter(Boolean);

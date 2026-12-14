@@ -75,6 +75,12 @@ function plan(path, body) {
     };
     return { run: () => ai.grade(job) };
   }
+  if (path === '/v1/mark') {
+    const points = body.points;
+    if (!Number.isInteger(points) || points < 1 || points > 5) throw bad();
+    const job = { prompt: str(body.prompt, 2000), model: list(body.model, 6, (x) => str(x, 500)), points, answer: str(body.answer, 3000) };
+    return { pro: true, run: () => ai.mark(job) };
+  }
   return null;
 }
 
@@ -234,6 +240,7 @@ async function handle(request, env, limit, quota, signedIn = signedInUser) {
     const body = await readBody(request);
     const job = plan(pathname, body ?? {});
     if (!job) return new Response(null, { status: 404 });
+    if (job.pro && user.pro !== true) throw new ai.MarginError('PRO', 'Marking by AI is part of Margin Pro.');
     if (!(await limit(await visitor(user.id, new Date().toISOString().slice(0, 10)), user.pro === true))) {
       throw new ai.MarginError('LIMIT', 'Margin’s AI has reached its limit for today. Try again tomorrow.');
     }

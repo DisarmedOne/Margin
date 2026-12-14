@@ -857,3 +857,19 @@ body.no-sidebar .sidebar { display: none; }
 .calc-graph { width: 100%; height: auto; color: var(--ink); border: 1px solid var(--rule); border-radius: var(--radius); }
 .calc-zeros { font: 13px var(--mono); color: var(--ink-2); user-select: text; }
 .calc-formula span { white-space: nowrap; }
+.paper-source { display: grid; gap: var(--s2); max-width: 760px; margin: var(--s4) 0; }
+.paper-ai { color: var(--ink-2); }
+.me-scroll { overflow-x: auto; max-width: 900px; }
+.me-table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.me-table th, .me-table td { padding: var(--s2) var(--s3) var(--s2) 0; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.me-table th { font: 600 11px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+.me-table .input { min-width: 150px; }
+.me-table .me-mark { width: 64px; min-width: 64px; text-align: center; }
+.me-need { font-family: var(--mono); white-space: nowrap; }
+.me-verdict { display: grid; gap: var(--s2); max-width: 640px; padding: var(--s4); border: 1px solid var(--rule); border-radius: var(--radius); }
+/* Onboarding: one question per step, choices as large buttons. */
+.schoolstep { width: min(560px, calc(100% - 32px)); }
+.school-body { display: grid; gap: 12px; }
+.school-list { display: grid; gap: var(--s2); max-height: 46vh; overflow-y: auto; }
+.school-list.row { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: 0; max-height: none; }
+.school-list:not(.row) .school-choice { justify-content: flex-start; text-align: left; }
