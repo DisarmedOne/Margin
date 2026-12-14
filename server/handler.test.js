@@ -260,3 +260,21 @@ test('past a limit nothing is written, also not through /v1/level; a failed pape
     },
   );
 });
+
+test('free papers earned by inviting reach the account’s count', async () => {
+  const given = [];
+  const quota = (key, pro, papers) => {
+    given.push(papers);
+    return { max: { lifetime: papers }, charge: async () => ({ ok: false, why: 'free' }), refund: async () => {} };
+  };
+  const invited = async () => ({ id: 'user-1', email: 'a@example.com', papers: 6 });
+  await withClaude(
+    () => Response.json({ input_tokens: 100 }),
+    async () => {
+      const res = await handle(post('/v1/outline', { doc }), env, async () => true, quota, invited);
+      assert.equal(res.status, 429);
+      assert.deepEqual((await res.json()).error.vars, { max: 6 });
+      assert.deepEqual(given, [6]);
+    },
+  );
+});

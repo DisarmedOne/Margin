@@ -16,6 +16,7 @@ const { cardsCsv } = require('./cards-csv');
 const exam = require('./exam');
 const deck = require('./deck');
 const paperLimit = require('./limit');
+const device = require('./device');
 const bank = require('./bank');
 
 // Slide files are mostly pictures, which are not sent anywhere, so they may be much bigger.
@@ -519,8 +520,14 @@ async function saveAccount(r) {
   S().account = { email: r.email, session: safeStorage.encryptString(JSON.stringify(r.session)).toString('base64') };
   await store.save();
   syncSoon(1000);
+  noteDevice();
   return publicAccount();
 }
+
+// This computer's scrambled id for invites. A computer whose own id cannot be read keeps a random one.
+const deviceKey = () => device.deviceKey(() => (S().deviceId ??= crypto.randomUUID()));
+// Tells the account server this computer is in use by this account; the first account on it keeps it.
+const noteDevice = () => deviceKey().then((d) => limitApi.seen(d)).catch(() => {});
 
 const accountVerify = async (email, code) => saveAccount(await account.verifyCode(email, code));
 
@@ -842,6 +849,8 @@ function registerIpc() {
   handle('papers:add', addPaper);
   handle('papers:inspect', inspectFiles);
   handle('papers:usage', () => limiter().usage());
+  handle('invite:get', async () => limitApi.invite(await deviceKey()));
+  handle('invite:redeem', async (code) => limitApi.redeem(String(code ?? '').slice(0, 20), await deviceKey()));
   handle('papers:get', (id) => publicPaper(findPaper(id)));
   handle('papers:retry', (id) => {
     const p = findPaper(id);
@@ -970,6 +979,7 @@ app.whenReady().then(async () => {
   setTimeout(() => remind().catch(() => {}), 60e3);
   setInterval(() => remind().catch(() => {}), 15 * 60e3);
   reportSoon(5e3);
+  if (S().account) noteDevice();
 });
 
 app.on('window-all-closed', () => app.quit());

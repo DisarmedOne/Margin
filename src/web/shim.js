@@ -76,6 +76,7 @@ else if (!localStorage.getItem(STATE_KEY)) {
   else S.account = { email: shared.email, session: shared.session };
   claim();
 }
+if (S.account) setTimeout(noteInvite, 3000);
 
 // Papers, cards and progress belong to the account they were made on. When another account signs in on this browser,
 // the earlier account's copy is removed from here (it stays in that account's sync, if it was on).
@@ -347,6 +348,7 @@ const sessionOf = (r) => ({ access_token: r.access_token, refresh_token: r.refre
       const other = claim();
       save();
       if (other) location.reload();
+      else noteInvite();
     } catch {
       /* a failed sign-in leaves the sign-in screen as it was */
     }
@@ -366,6 +368,7 @@ if (window.Capacitor?.isNativePlatform?.()) {
       writeSession({ email: S.account.email, session: S.account.session });
       claim();
       save();
+      noteInvite();
     } catch {
       /* a failed or forged return leaves the sign-in screen as it was */
     }
@@ -433,6 +436,37 @@ const limit = {
     return r;
   },
 };
+
+// ---------- Invites (supabase/papers.sql), as src/main/main.js ----------
+// This browser's id for invites: random, kept by the browser (in the Android app, until the app is removed).
+function deviceKey() {
+  let d = localStorage.getItem('margin.device');
+  if (!/^[0-9a-f]{64}$/.test(d ?? '')) {
+    d = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem('margin.device', d);
+  }
+  return d;
+}
+// An invite code from a link (?ref=) waits here until someone signs in.
+const REF = 'margin.ref';
+{
+  const ref = new URLSearchParams(location.search).get('ref');
+  if (/^[A-Za-z0-9]{8}$/.test(ref ?? '')) localStorage.setItem(REF, ref.toUpperCase());
+}
+// Notes this browser for the signed-in account and uses a waiting invite code. A failure is tried again next time.
+async function noteInvite() {
+  if (!S.account) return;
+  try {
+    await rpc('referral_seen', { p_device: deviceKey() });
+    const ref = localStorage.getItem(REF);
+    if (ref) {
+      await rpc('referral_redeem', { p_code: ref, p_device: deviceKey() });
+      localStorage.removeItem(REF);
+    }
+  } catch {
+    /* tried again at the next start */
+  }
+}
 
 // ---------- Margin's AI server, as src/main/ai-remote.js ----------
 async function post(path, job) {
@@ -847,6 +881,7 @@ window.margin = {
     const other = claim();
     save();
     if (other) location.reload();
+    else noteInvite();
     return publicAccount();
   }),
   signInWithGoogle: () => {
@@ -950,6 +985,8 @@ window.margin = {
   ),
   addPaper: handle(addPaper),
   paperUsage: handle(() => limit.usage()),
+  invite: handle(() => rpc('referral_code', { p_device: deviceKey() })),
+  redeemInvite: handle((code) => rpc('referral_redeem', { p_code: String(code ?? '').slice(0, 20), p_device: deviceKey() })),
   getPaper: handle((id) => publicPaper(findPaper(id))),
   retryPaper: handle((id) => {
     const p = findPaper(id);

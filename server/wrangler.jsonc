@@ -17,6 +17,8 @@
   "vars": { "CALLS_PER_VISITOR": "60", "CALLS_PER_DAY": "100", "CALLS_PER_DAY_FREE": "60",
     "PAPERS_PER_MONTH": "40",
     "FREE_PAPERS": "3",
+    // The most extra free papers inviting can earn, the same as referral_max() in supabase/papers.sql.
+    "INVITE_PAPERS": "5",
     "PAGES_PER_PAPER": "50",
     // Calls that carry a document, per month: for one account and for one of its papers. A paper read
     // to the end is 1 outline and up to 8 levels. At about 2 cents at most, 500 is about $10.

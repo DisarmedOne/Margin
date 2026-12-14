@@ -33,10 +33,11 @@ export default {
     const counter = env.LIMITS.get(env.LIMITS.idFromName('all'));
     const month = new Date().toISOString().slice(0, 7); // UTC: the count starts again on the 1st
     const max = { papers: Number(env.PAPERS_PER_MONTH), pages: Number(env.PAGES_PER_PAPER), calls: Number(env.DOC_CALLS_PER_MONTH), perPaper: Number(env.CALLS_PER_PAPER) };
-    const quota = (key, pro) => {
+    const quota = (key, pro, papers) => {
       const account = env.LIMITS.get(env.LIMITS.idFromName(`account:${key}`));
-      // Free accounts get a set number of papers in all; Pro has no such limit.
-      const limits = { ...max, lifetime: pro ? null : Number(env.FREE_PAPERS) };
+      // Free accounts get a set number of papers in all, plus up to INVITE_PAPERS earned by inviting; Pro has no such limit.
+      const free = Number(env.FREE_PAPERS);
+      const limits = { ...max, lifetime: pro ? null : Math.min(Math.max(papers ?? free, free), free + Number(env.INVITE_PAPERS)) };
       return { max: limits, charge: (doc, pages) => account.charge(doc, pages, limits, month), refund: (doc) => account.refund(doc, month) };
     };
     return handle(request, env, (who, pro) => counter.take(who, caps, new Date().toISOString().slice(0, 10), pro), quota);

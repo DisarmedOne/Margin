@@ -33,6 +33,8 @@ contextBridge.exposeInMainWorld('margin', {
   addPaper: (paths, options) => call('papers:add', paths, options),
   inspectFiles: (paths) => call('papers:inspect', paths),
   paperUsage: () => call('papers:usage'),
+  invite: () => call('invite:get'),
+  redeemInvite: (code) => call('invite:redeem', code),
   getPaper: (id) => call('papers:get', id),
   retryPaper: (id) => call('papers:retry', id),
   removePaper: (id) => call('papers:remove', id),

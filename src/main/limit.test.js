@@ -34,6 +34,17 @@ test('an account without a limit is not held back by this computer, and only whi
   await assert.rejects(computer.claim('e'), { code: 'LIMIT' }, 'signed out, the limit is back');
 });
 
+test('papers earned by inviting count on this computer too, only for that account', async () => {
+  const here = ['a', 'b', 'c'];
+  const computer = local(() => here, async () => {});
+  const invited = both(computer, local(() => [...here], async () => {}, 5));
+  assert.equal((await invited.usage()).max, 5);
+  await invited.claim('d');
+  await invited.claim('e');
+  await assert.rejects(invited.claim('f'), { code: 'LIMIT' });
+  await assert.rejects(both(computer, local(() => [], async () => {})).check('f'), { code: 'LIMIT' }, 'another account here gets nothing new');
+});
+
 test('without an account, three different files are counted on this computer', async () => {
   const used = [];
   const limit = local(() => used, async () => {});

@@ -1,6 +1,7 @@
 import { h, api, toast, iconEl } from '../ui.js';
 import { t } from '../i18n.js';
 import { planCard } from '../plan.js';
+import { inviteBlock } from '../invite.js';
 
 // The open section, kept so leaving Settings and coming back lands in the same place.
 let tab = 'account';
@@ -152,6 +153,7 @@ export default function settings(root, S, ctx) {
           // Shown beside the sign-in form, so people can read it before giving an email address.
           h('div.stack', { style: '--gap: var(--s3)' }, accountBlock(), h('div', {}, h('button.link.quiet', { type: 'button', onclick: () => window.margin.openPrivacy() }, t('Privacy policy')))),
         ),
+        S.account && row(t('Invite friends'), t('Each friend who signs up with your link or code gives you one more free paper, up to 5.'), inviteBlock()),
   ];
 
   const learningRows = () => [

@@ -36,6 +36,10 @@ function client(getToken) {
     usage: () => call('paper_status', {}),
     // A mistake in a practice question. The server keeps one report per question per account.
     report: (set, question, note) => call('bank_report', { p_set: set, p_question: question, p_note: note }),
+    // Invites (supabase/papers.sql). `device` is this computer's scrambled id (device.js).
+    seen: (device) => call('referral_seen', { p_device: device }),
+    invite: (device) => call('referral_code', { p_device: device }),
+    redeem: (code, device) => call('referral_redeem', { p_code: code, p_device: device }),
     // Before reading: is there a place for this file? `pending` counts other files still being read.
     async check(key, pending = 0) {
       const r = await call('paper_status', { p_fingerprint: key });
@@ -56,17 +60,18 @@ const FREE_PAPERS = 3; // the same number as paper_max() in supabase/papers.sql
 
 // This computer's count, in the list `used()` returns.
 // shortcut: deleting Margin's data resets it, so the AI server (server/handler.js) caps calls per day; that cap guards the spend.
+// `cap` is how many this computer allows now: more when the signed-in account earned papers by inviting.
 function local(used, save, max = FREE_PAPERS) {
-  const refuse = () => new MarginError('LIMIT', 'You have used all {max} papers. Papers you already added still work.', { max });
+  const refuse = (cap) => new MarginError('LIMIT', 'You have used all {max} papers. Papers you already added still work.', { max: cap });
   return {
     usage: async () => ({ used: used().length, max }),
-    async check(key, pending = 0) {
+    async check(key, pending = 0, cap = max) {
       const known = used().includes(key);
-      if (!known && used().length + pending >= max) throw refuse();
+      if (!known && used().length + pending >= cap) throw refuse(cap);
       return known;
     },
-    async claim(key) {
-      if (!used().includes(key) && used().length >= max) throw refuse();
+    async claim(key, cap = max) {
+      if (!used().includes(key) && used().length >= cap) throw refuse(cap);
       return this.record(key);
     },
     // Counts a paper without asking whether there is room, for accounts without a limit.
@@ -86,18 +91,20 @@ function both(here, server) {
     async usage() {
       const [a, b] = [await here.usage(), await server.usage()];
       if (b.unlimited) return { used: a.used, max: a.max, unlimited: true };
-      return { used: Math.max(a.used, b.used), max: Math.min(a.max, b.max) };
+      // The account's number includes papers earned by inviting, so it is the one that counts.
+      return { used: Math.max(a.used, b.used), max: b.max };
     },
     async check(key, pending = 0) {
-      if ((await server.usage()).unlimited) return server.check(key, pending);
-      const knownHere = await here.check(key, pending);
+      const s = await server.usage();
+      if (s.unlimited) return server.check(key, pending);
+      const knownHere = await here.check(key, pending, s.max);
       const knownThere = await server.check(key, pending);
       return knownHere && knownThere;
     },
     async claim(key) {
       // The account decides whether it has no limit at all.
-      const unlimited = (await server.usage()).unlimited;
-      if (!unlimited) await here.check(key); // refused here, so no place is spent on the account
+      const s = await server.usage();
+      if (!s.unlimited) await here.check(key, 0, s.max); // refused here, so no place is spent on the account
       await server.claim(key);
       return here.record(key);
     },

@@ -168,10 +168,12 @@ async function signedInUser(request) {
   if (!res.ok) throw new Error(`sign-in check failed: HTTP ${res.status}`);
   const user = await res.json();
   if (typeof user?.id !== 'string') return null;
+  const rpc = (name) => fetch(`${SUPABASE}/rest/v1/rpc/${name}`, { method: 'POST', headers: { apikey: SUPABASE_KEY, authorization: auth, 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(5e3) })
+    .then((r) => (r.ok ? r.json() : null), () => null);
   // Pro (a Margin plan) gets the part of the day kept for it. If the check fails, the account is treated as free.
-  const plans = await fetch(`${SUPABASE}/rest/v1/rpc/my_plans`, { method: 'POST', headers: { apikey: SUPABASE_KEY, authorization: auth, 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(5e3) })
-    .then((r) => (r.ok ? r.json() : []), () => []);
-  return { id: user.id, email: user.email, pro: Array.isArray(plans) && plans.some((p) => p.product === 'margin') };
+  // paper_status gives the free papers including those earned by invites; if it fails, the plain number applies.
+  const [plans, status] = await Promise.all([rpc('my_plans'), rpc('paper_status')]);
+  return { id: user.id, email: user.email, pro: Array.isArray(plans) && plans.some((p) => p.product === 'margin'), papers: Number.isInteger(status?.max) ? status.max : null };
 }
 
 // One day's count per account, scrambled so the stored key is not the account id.
@@ -225,7 +227,8 @@ const reply = (status, body, extra = {}) => Response.json(body, { status, header
 
 // `limit(who)` resolves to true when today still has room for this account. `signedIn(request)`
 // gives the account, or null when the sign-in is missing or has ended. `quota(key)` gives that
-// account's papers: quota(key, pro) gives { max: { papers, pages, lifetime }, charge(doc, pages), refund(doc) }.
+// account's papers: quota(key, pro, papers) gives { max: { papers, pages, lifetime }, charge(doc, pages), refund(doc) },
+// where papers is the account's free papers including invites (null: the plan's own number).
 async function handle(request, env, limit, quota, signedIn = signedInUser) {
   const { pathname } = new URL(request.url);
   const origin = cors(request);
@@ -250,7 +253,7 @@ async function handle(request, env, limit, quota, signedIn = signedInUser) {
       const tokens = await ai.countTokens(job.doc);
       if (tokens > MAX_DOC_TOKENS) throw tooBig();
       // Every call that carries a document must have paid for it, so /v1/level is no way around.
-      const account = quota(await accountKey(user), user.pro === true);
+      const account = quota(await accountKey(user), user.pro === true, user.papers);
       const key = await documentKey(job.doc);
       const pages = countPages(job.doc, tokens);
       const taken = await account.charge(key, pages);
