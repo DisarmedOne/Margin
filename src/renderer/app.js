@@ -353,7 +353,9 @@ async function boot() {
     else if (before?.status === 'reading' && p.status === 'error') toast(t('Could not read {file}.', { file: p.fileName }));
   });
 
-  // Papers or progress arrived from another device: show them, unless someone is in the middle of something.
+  // Papers or progress arrived from another device: redraw only pages that just show things. Any other page
+  // (Me, Search, an exam, a lesson, ...) may be mid-step, and a redraw would send the learner back to its start;
+  // it shows the new data the next time it opens.
   window.margin.onSynced?.(async () => {
     if (['level', 'exams', 'add', 'signin', 'bank'].includes(S.route.name)) return;
     const route = S.route;
@@ -363,7 +365,7 @@ async function boot() {
     S.profile = fresh.profile;
     // Redraw only the page that was open when the sync came in, and only if something on it changed:
     // a redraw resets what someone was clicking through (Search's steps, Library's scroll).
-    if (changed && S.route === route) render();
+    if (changed && S.route === route && ['today', 'library', 'progress'].includes(route.name)) render();
   });
 
   // The language was changed on the account page (web only).
