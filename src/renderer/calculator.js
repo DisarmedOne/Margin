@@ -8,16 +8,17 @@ const state = { open: false, tab: 'calc', text: '', result: '', ans: 0, memory: 
 
 const show = (v) => (getLang() === 'nl' ? String(v).replace('.', ',') : String(v));
 
-// What a key types, when that differs from its label.
+// The keys, laid out like a school graphing calculator (TI-84 Plus CE): five columns, function keys on the
+// left and top, digits in the middle, operations on the right. A key is [label, types, kind, second], where
+// second is [label, types] for the key after 2nd. A null "types" is handled in key() itself.
 const KEYS = [
-  ['sin', 'sin('], ['cos', 'cos('], ['tan', 'tan('], ['(', '('], [')', ')'], [';', ';'],
-  ['sin⁻¹', 'asin('], ['cos⁻¹', 'acos('], ['tan⁻¹', 'atan('], ['x²', '²'], ['xʸ', '^'], ['√', '√('],
-  ['ln', 'ln('], ['log', 'log('], ['eˣ', 'exp('], ['ⁿ√', 'root('], ['x!', '!'], ['1/x', '^(-1)'],
-  ['nCr', 'nCr('], ['nPr', 'nPr('], ['π', 'π'], ['e', 'e'], ['%', '%'], ['EE', 'E'],
-  ['7', '7'], ['8', '8'], ['9', '9'], ['÷', '÷'], ['⌫', null], ['C', null],
-  ['4', '4'], ['5', '5'], ['6', '6'], ['×', '×'], ['mean', 'mean('], ['median', 'median('],
-  ['1', '1'], ['2', '2'], ['3', '3'], ['−', '−'], ['sd', 'sd('], ['sum', 'sum('],
-  ['0', '0'], [',', ','], ['Ans', 'Ans'], ['+', '+'], ['=', null],
+  [['2nd', null, 'second'], ['mean', 'mean(', 'fn', ['median', 'median(']], ['sd', 'sd(', 'fn', ['sum', 'sum(']], ['del', null, 'ctl'], ['clear', null, 'ctl']],
+  [['x⁻¹', '^(-1)', 'fn', ['x!', '!']], ['sin', 'sin(', 'fn', ['sin⁻¹', 'asin(']], ['cos', 'cos(', 'fn', ['cos⁻¹', 'acos(']], ['tan', 'tan(', 'fn', ['tan⁻¹', 'atan(']], ['^', '^', 'fn', ['π', 'π']]],
+  [['x²', '²', 'fn', ['√', '√(']], [';', ';', 'fn', ['EE', 'E']], ['(', '(', 'fn', ['ⁿ√', 'root(']], [')', ')', 'fn', ['%', '%']], ['÷', '÷', 'op', ['e', 'e']]],
+  [['log', 'log(', 'fn', ['10ˣ', '10^(']], ['7', '7', 'num'], ['8', '8', 'num'], ['9', '9', 'num'], ['×', '×', 'op']],
+  [['ln', 'ln(', 'fn', ['eˣ', 'exp(']], ['4', '4', 'num'], ['5', '5', 'num'], ['6', '6', 'num'], ['−', '−', 'op']],
+  [['nCr', 'nCr(', 'fn', ['nPr', 'nPr(']], ['1', '1', 'num'], ['2', '2', 'num'], ['3', '3', 'num'], ['+', '+', 'op']],
+  [['Ans', 'Ans', 'fn'], ['0', '0', 'num'], [',', ',', 'num'], ['(−)', '−', 'num'], ['enter', null, 'go']],
 ];
 
 export function calculator() {
@@ -70,25 +71,44 @@ export function calculator() {
     input.oninput = () => (state.text = input.value);
     input.onkeydown = (e) => e.key === 'Enter' && (e.preventDefault(), run());
 
-    const key = ([label, types]) =>
-      h(`button${/^[\d,]$/.test(label) ? '.num' : ''}${label === '=' ? '.go' : ''}`, {
-        type: 'button',
-        onclick: () => {
-          if (label === '=') return run();
-          if (label === 'C') {
-            state.text = state.result = input.value = out.textContent = '';
-            return input.focus();
-          }
-          if (label === '⌫') {
-            const b = input.selectionEnd ?? input.value.length;
-            const a = input.selectionStart === b ? Math.max(0, b - 1) : input.selectionStart;
-            input.setRangeText('', a, b, 'end');
-            state.text = input.value;
-            return input.focus();
-          }
-          type(types);
-        },
-      }, label);
+    let second = false;
+    const keys = h('div.calc-keys');
+    const press = (label, types) => {
+      if (label === '2nd') return ((second = !second), paintKeys());
+      const alt = second;
+      if (second) ((second = false), paintKeys());
+      if (label === 'enter') return run();
+      if (label === 'clear') {
+        state.text = state.result = input.value = out.textContent = '';
+        return input.focus();
+      }
+      if (label === 'del') {
+        const b = input.selectionEnd ?? input.value.length;
+        const a = input.selectionStart === b ? Math.max(0, b - 1) : input.selectionStart;
+        input.setRangeText('', a, b, 'end');
+        state.text = input.value;
+        return input.focus();
+      }
+      type(types);
+      return alt;
+    };
+    // Each key has its 2nd function printed above it, like on the real thing.
+    const paintKeys = () => (keys.classList.toggle('second', second),
+      keys.replaceChildren(
+        ...KEYS.flat().map(([label, types, kind, alt]) =>
+          h(
+            'div.calc-key',
+            {},
+            h('span.calc-alt', { 'aria-hidden': 'true' }, alt?.[0] ?? ''),
+            h(
+              `button.${kind}${label === '2nd' && second ? '.on' : ''}`,
+              { type: 'button', 'aria-label': second && alt ? alt[0] : label, onclick: () => (second && alt ? press(alt[0], alt[1]) : press(label, types)) },
+              label,
+            ),
+          ),
+        ),
+      ));
+    paintKeys();
 
     const mode = h('button', { type: 'button', title: t('Angle unit') }, state.deg ? 'DEG' : 'RAD');
     mode.onclick = () => ((state.deg = !state.deg), (mode.textContent = state.deg ? 'DEG' : 'RAD'));
@@ -97,15 +117,13 @@ export function calculator() {
     return h(
       'div.calc-body',
       {},
-      note,
-      input,
-      out,
+      h('div.calc-screen', {}, note, input, out),
       h('div.calc-memory', {}, mode,
         memory('M+', () => (run(), (state.memory += state.ans))),
         memory('M−', () => (run(), (state.memory -= state.ans))),
         memory('MR', () => type(show(state.memory))),
         memory('MC', () => (state.memory = 0))),
-      h('div.calc-keys', {}, KEYS.map(key)),
+      keys,
     );
   }
 
@@ -181,9 +199,7 @@ export function calculator() {
     return h(
       'div.calc-body',
       {},
-      h('label.calc-formula', {}, h('span', {}, 'y ='), input),
-      canvas,
-      note,
+      h('div.calc-screen', {}, h('label.calc-formula', {}, h('span', {}, 'y ='), input), canvas, note),
       h('div.calc-memory', {}, h('button', { type: 'button', onclick: zoom(0.5) }, t('Zoom in')), h('button', { type: 'button', onclick: zoom(2) }, t('Zoom out'))),
     );
   }
