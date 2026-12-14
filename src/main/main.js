@@ -881,6 +881,12 @@ function registerIpc() {
       lessons: questions.lessons,
     };
   });
+  // A full practice exam. bankFile checks the file name.
+  handle('bank:paper', async (file) => {
+    const paper = bank.cleanPaper(await bankFile(String(file)));
+    if (!paper) throw new Error('bad paper');
+    return paper;
+  });
   // Everything in a chapter or exam at once, for the subject page: every question with its answer, and every lesson.
   handle('bank:set', async (id) => {
     const questions = await bankQuestions(id);

@@ -79,6 +79,23 @@ function cleanLessons(set) {
     .filter(Boolean);
 }
 
+// A full practice exam: themed tasks, each with its information sources (the same blocks as a lesson) and
+// questions. A question has options (marked by the app) or a model answer (marked by the learner).
+// All or nothing: a paper with a broken question would give a wrong score.
+function cleanPaper(p) {
+  const str = (v, max) => typeof v === 'string' && !!v.trim() && v.length <= max;
+  const list = (v, min) => Array.isArray(v) && v.length >= min && v.length <= 6 && v.every((s) => str(s, 500));
+  const title = name(p?.title);
+  if (!title || !/^[a-z0-9-]{3,60}$/.test(p.id) || !(p.minutes > 0) || !Array.isArray(p.contexts) || !p.contexts.length || p.contexts.length > 15) return null;
+  const tasks = cleanLessons({ lessons: p.contexts.map((c) => ({ id: c?.id, topic: c?.title, title: c?.title, body: c?.body })) });
+  const ids = new Set();
+  const ok = (q) =>
+    str(q?.id, 60) && !ids.has(q.id) && !!ids.add(q.id) && str(q.prompt, 1200) && (q.text == null || str(q.text, 1500)) && Number.isInteger(q.points) && q.points >= 1 && q.points <= 5 &&
+    (q.options ? list(q.options, 2) && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length : list(q.model, 1));
+  if (tasks.length !== p.contexts.length || !p.contexts.every((c) => Array.isArray(c.questions) && c.questions.length && c.questions.every(ok))) return null;
+  return { id: p.id, title, minutes: p.minutes, contexts: p.contexts.map((c, i) => ({ id: tasks[i].id, title: tasks[i].title, body: tasks[i].body, questions: c.questions })) };
+}
+
 // A name that may be shown in several languages: { en: '...', nl: '...' }. English is required.
 function name(v, max = 120) {
   if (typeof v === 'string') v = { en: v };
@@ -99,7 +116,10 @@ function cleanIndex(index) {
         .map((s) => ({ id: s.id, file: s.file, title: name(s.title), description: name(s.description, 300) ?? {}, count: Number(s.count) || 0 }));
       if (!key(e?.id) || !name(e.title) || !sets.length) return null;
       const filters = Object.fromEntries(Object.entries(e.filters && typeof e.filters === 'object' ? e.filters : {}).filter(([g, v]) => key(g) && Array.isArray(v)).map(([g, v]) => [g, v.filter(key)]));
-      return { id: e.id, title: name(e.title), description: name(e.description, 300) ?? {}, filters, count: sets.reduce((n, s) => n + s.count, 0), sets };
+      const papers = (Array.isArray(e.papers) ? e.papers : [])
+        .filter((p) => key(p?.id) && /^[a-z0-9-]{1,60}\.json$/.test(p.file) && name(p.title))
+        .map((p) => ({ id: p.id, file: p.file, title: name(p.title), minutes: Number(p.minutes) || 0, pro: p.pro === true, points: Number(p.points) || 0, questions: Number(p.questions) || 0 }));
+      return { id: e.id, title: name(e.title), description: name(e.description, 300) ?? {}, filters, count: sets.reduce((n, s) => n + s.count, 0), sets, ...(papers.length && { papers }) };
     })
     .filter(Boolean);
   return { groups: dict(index?.groups), values: dict(index?.values), exams };
@@ -152,4 +172,4 @@ function summary(questions, progress) {
   return { total: questions.length, tried, mastered };
 }
 
-module.exports = { clean, cleanSet, cleanLessons, image, cleanIndex, name, record, mastery, pick, summary, REST };
+module.exports = { clean, cleanSet, cleanLessons, cleanPaper, image, cleanIndex, name, record, mastery, pick, summary, REST };

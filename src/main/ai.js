@@ -195,7 +195,8 @@ Rules for everything you write:
 - Ground every statement in the attached document. Never invent findings, numbers, names, or citations.
 - Accuracy matters more than making a question interesting. Keep the document's level of certainty: may, suggests, is linked to or is debated never becomes a fact, and a link is not a cause.
 - Add no reason, cause, consequence or comparison that the document does not state, including inside question scenarios and explanations. Say something is unknown, debated or still being studied only where the document says that about that exact thing.
-- Ask only questions the document answers, including the opening question. Exactly one option is correct (for "spot", exactly one is unsupported), and no two options mean the same.
+- Ask only questions the document answers, including the opening question. Exactly one option is correct (for "spot", exactly one is false), and no two options mean the same.
+- Ask about the subject itself. Never mention the document, paper, text, syllabus, author or study material in a question, option, explanation or flashcard: write "Why is X Y?", not "According to the paper, why is X Y?". Only name a study or author when the question is about that study or author.
 - Every question is one plain sentence or short scenario that makes sense on first reading. A fill-in-the-blank sentence reads naturally with the right answer in it, and all its options fit the grammar.
 - Before you finish, check each statement, correct answer and explanation against the document, and rewrite any that go further than it does.
 - Write for a smart non-specialist: plain words, short sentences, concrete examples taken from the paper.
@@ -357,7 +358,7 @@ challenges: exactly ${length.challenges} questions, mixing all four kinds:
 - choice: 4 options.
 - truefalse: options exactly ["True", "False"].
 - cloze: prompt contains "____" once; 4 options that could fill it.
-- spot: prompt asks which statement the paper does NOT support; 4 statements, 3 supported and 1 not; answerIndex points at the unsupported one.
+- spot: prompt asks which statement is not true, without mentioning the paper; 4 statements, 3 supported by the paper and 1 that conflicts with it; answerIndex points at that one.
 Distractors must be plausible misconceptions, never jokes. Spread answerIndex across positions. explanation: 1 to 2 sentences on why the answer is right and why the most tempting wrong option is wrong. No ** markup in questions or options.
 
 teachBack: prompt asks the learner to explain the chapter's core idea in their own words, as if to a friend. keyPoints: 3 to 4 short points a good explanation would cover.

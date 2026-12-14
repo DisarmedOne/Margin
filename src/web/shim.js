@@ -1038,6 +1038,11 @@ window.margin = {
       lessons: qs.lessons,
     };
   }),
+  bankPaper: guardBank(async (file) => {
+    const paper = bank.cleanPaper(await bankFile(String(file)));
+    if (!paper) throw new Error('bad paper');
+    return paper;
+  }),
   bankSet: guardBank(async (id) => {
     const qs = await questions(id);
     return { questions: [...qs], lessons: qs.lessons, summary: bank.summary(qs, Object.assign({}, ...Object.values(loadBank()))) };

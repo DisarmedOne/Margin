@@ -788,6 +788,16 @@ body.no-sidebar .sidebar { display: none; }
 .bank-table td { color: var(--ink-2); }
 .bank-table figcaption { margin-top: var(--s2); color: var(--ink-3); }
 /* The subject page: one block per part, with its learning path as a numbered list. */
+.paper-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); padding: var(--s3) 0; background: var(--bg); border-bottom: 1px solid var(--rule); }
+.paper-clock { font: 600 20px var(--mono); font-variant-numeric: tabular-nums; }
+.paper-bar .btn { margin-left: auto; }
+.paper-task { display: grid; gap: var(--s4); max-width: 760px; margin: var(--s7) 0; }
+.paper-q { display: grid; gap: var(--s2); margin-top: var(--s5); }
+.paper-q .options { margin-top: var(--s2); }
+.paper-prompt { font: 400 18px/1.55 var(--serif); white-space: pre-line; user-select: text; }
+.paper-answer.textarea { min-height: 90px; }
+.paper-model { margin: 0; padding-left: var(--s5); color: var(--ink-2); line-height: 1.6; }
+.paper-score { max-width: 760px; }
 .bank-parts { display: grid; gap: var(--s4); max-width: 760px; }
 .bank-part { display: grid; gap: var(--s4); padding: var(--s5); background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); }
 .bank-path { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; counter-reset: step; }

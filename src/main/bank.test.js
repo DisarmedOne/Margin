@@ -91,3 +91,14 @@ test('lessons: headings, notes, tables and drawings as blocks', () => {
   assert.deepEqual(cleanLessons({ lessons: [{ ...l, body: [{ table: { head: ['a', 'b'], rows: [['1']] } }] }] }), []); // ragged row
   assert.deepEqual(cleanLessons({ lessons: [{ ...l, body: [{ html: '<b>x</b>' }] }] }), []);
 });
+
+test('a practice exam is shown only when every question can be marked', () => {
+  const { cleanPaper, cleanIndex } = require('./bank');
+  const q = { id: 'p-1', points: 1, prompt: 'Wat?', options: ['a', 'b'], answer: 1 };
+  const paper = (questions) => ({ id: 'p-1', title: { en: 'One' }, minutes: 120, contexts: [{ id: 'p-taak', title: 'Taak', body: ['Tekst'], questions }] });
+  assert.equal(cleanPaper(paper([q, { id: 'p-2', points: 2, prompt: 'Leg uit', model: ['Omdat'] }])).contexts[0].questions.length, 2);
+  for (const bad of [{ ...q, answer: 2 }, { ...q, points: 0 }, { id: 'p-3', points: 1, prompt: 'Leg uit' }]) assert.equal(cleanPaper(paper([bad])), null);
+  assert.equal(cleanPaper(paper([q, q])), null);
+  const exam = { id: 'e', title: 'E', sets: [{ id: 's', file: 's.json', title: 'S' }], papers: [{ id: 'p-1', file: 'p-1.json', title: 'One', pro: true }, { id: 'x', file: '../x.json', title: 'X' }] };
+  assert.deepEqual(cleanIndex({ exams: [exam] }).exams[0].papers.map((p) => [p.id, p.pro]), [['p-1', true]]);
+});

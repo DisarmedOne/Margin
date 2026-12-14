@@ -1,5 +1,7 @@
 import { h, iconEl, api, sound, toast } from '../ui.js';
 import { t, tn, getLang } from '../i18n.js';
+import { proWall } from '../pro-wall.js';
+import examPaper from './exam-paper.js';
 
 // Search: ready-made practice questions (no AI). One page per choice (section, country, stage, ...), with the
 // last practice and the bookmarks on the first page.
@@ -226,12 +228,25 @@ export default function bank(root, S, ctx) {
         h('div.row', {}, h('button.btn.secondary.sm', { onclick: browse }, iconEl('back'), t('Back')), bookmarkBtn({ exam: exam.id })),
       ),
       h('div.row', { style: 'margin-bottom: var(--s6)' }, h('button.btn.lg', { onclick: () => start(exam, exam) }, t('Practise everything'), iconEl('arrow')), h('button.btn.secondary', { onclick: () => allLessons(exam) }, t('All explanations'))),
+      exam.papers ? h('p.label', { style: 'margin-bottom: var(--s3)' }, t('Practice exams')) : null,
+      exam.papers ? h('div.bank-parts', { style: 'margin-bottom: var(--s6)' }, exam.papers.map((p) => card(L(p.title), [h('span.label', {}, [p.pro ? 'Pro' : t('Free'), tn(p.questions, '{n} question|{n} questions'), tn(p.minutes, '{n} minute|{n} minutes')].join(' · '))], () => openPaper(exam, p)))) : null,
       h('p.label', { style: 'margin-bottom: var(--s3)' }, t('Parts')),
       parts,
     );
     wholeSet(exam)
       .then((whole) => alive && open === exam && !run && parts.replaceChildren(...exam.sets.map((c) => partCard(exam, c, whole))))
       .catch(() => {});
+  }
+
+  async function openPaper(exam, meta) {
+    if (meta.pro) {
+      // The same Pro check as exam mode. If the check itself fails, the exam opens.
+      const r = await window.margin.proCheck({ name: 'exams' }).catch(() => null);
+      if (r?.ok && r.data) return proWall(() => window.margin.openPricing());
+    }
+    open = null; // leaving the subject page: its late redraw must not land here
+    const mine = (run = {});
+    await examPaper({ page, meta, title: L(meta.title), examTitle: L(exam.title), back: () => showExam(exam), blocks, isCurrent: () => alive && run === mine });
   }
 
   function partCard(exam, part, whole) {
