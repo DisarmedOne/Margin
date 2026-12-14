@@ -122,6 +122,18 @@ export default function bank(root, S, ctx) {
     return btn;
   }
 
+  // Real past exams, one click from the start of Search instead of at the end of the subject choices.
+  function realExams() {
+    const found = index.exams.flatMap((e) => (e.papers ?? []).filter((p) => p.official).map((p) => [e, p]));
+    if (!found.length) return [];
+    return [
+      h('p.label', {}, t('Real exams')),
+      ...found.map(([e, p]) =>
+        card(`${L(e.title)} · ${L(p.title)}`, [h('span.label', {}, [t('Official exam'), tn(p.questions, '{n} question|{n} questions'), tn(p.minutes, '{n} minute|{n} minutes')].join(' · '))], () => openPaper(e, p)),
+      ),
+    ];
+  }
+
   // The last practice and the bookmarks, above the first choice.
   function shortcuts() {
     const out = [];
@@ -194,7 +206,7 @@ export default function bank(root, S, ctx) {
     const body = h('div.bank-results.bank-home');
     const draw = () => {
       const found = index.exams.filter(matches).map(examCard);
-      body.replaceChildren(...(query.trim() ? (found.length ? found : [h('p.small', {}, t('No exam matches. Clear a filter or change the words.'))]) : [options, ...shortcuts()]));
+      body.replaceChildren(...(query.trim() ? (found.length ? found : [h('p.small', {}, t('No exam matches. Clear a filter or change the words.'))]) : [options, ...realExams(), ...shortcuts()]));
     };
     input.addEventListener('input', () => {
       query = input.value;

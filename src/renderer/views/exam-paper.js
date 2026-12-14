@@ -1,10 +1,10 @@
-import { h, api, toast } from '../ui.js';
+import { h, api, toast, iconEl } from '../ui.js';
 import { t, tn, getLang } from '../i18n.js';
 import { reportBtn } from '../report.js';
 import { calculator } from '../calculator.js';
 import { proWall } from '../pro-wall.js';
 
-// A full practice exam on one page, with a clock. Multiple choice is marked by the app, open questions by
+// A full practice exam, one question per page, with a clock. Multiple choice is marked by the app, open questions by
 // the learner against the model answer, like a marking scheme. Answers are kept on this device until the
 // learner starts the exam again, so a closed window loses nothing.
 const key = (id) => `margin.bank.paper.${id}`;
@@ -78,29 +78,33 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
     );
   }
 
-  const tasks = (draw) => {
-    let n = 0;
-    return paper.contexts.map((c) =>
-      h('section.paper-task', {}, h('h2.h2', {}, c.title), ...blocks(c), ...c.questions.map((q) => draw(q, ++n))),
-    );
-  };
   const questionHead = (q, n) => [
     q.text ? h('p.body', {}, q.text) : null,
     h('p.label', {}, `${t('Question {n}', { n })} · ${tn(q.points, '{n} point|{n} points')}`),
     h('p.paper-prompt', {}, q.prompt),
   ];
 
+  // Every question with its task, numbered through the whole exam.
+  const items = paper.contexts.flatMap((c) => c.questions.map((q) => ({ q, c })));
+  const answered = (q) => String(state?.answers[q.id] ?? '') !== '';
+  const square = (i, cls, onclick) => h(`button.paper-sq${cls}`, { type: 'button', 'aria-label': t('Question {n}', { n: i + 1 }), onclick }, String(i + 1));
   const report = (q) => reportBtn((note) => window.margin.bankReport(paper.id, q.id, [note, q.prompt].filter(Boolean).join(' | ').slice(0, 300)), q.id);
 
+  // One question per page, with the numbered squares to jump between them.
   function sheet() {
     if (left() <= 0) return handIn();
     const clock = h('span.paper-clock', { role: 'timer' }, time(left()));
     const count = h('span.small');
-    const tally = () => (count.textContent = t('{done} of {n} answered', { done: questions.filter((q) => String(state.answers[q.id] ?? '') !== '').length, n: questions.length }));
+    const grid = h('nav.paper-grid', { 'aria-label': t('Questions') });
+    const body = h('div');
+    const paint = () => {
+      count.textContent = t('{done} of {n} answered', { done: questions.filter(answered).length, n: questions.length });
+      grid.replaceChildren(...items.map(({ q }, i) => square(i, `${answered(q) ? '.done' : ''}${i === state.at ? '.here' : ''}`, () => show(i))));
+    };
     const set = (q, value) => {
       state.answers[q.id] = value;
       save();
-      tally();
+      paint();
     };
     const draw = (q, n) => {
       if (q.options) {
@@ -126,9 +130,26 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
       box.oninput = () => set(q, box.value);
       return h('div.paper-q', {}, ...questionHead(q, n), box, report(q));
     };
+    const show = (i) => {
+      state.at = Math.max(0, Math.min(items.length - 1, i));
+      save();
+      const { q, c } = items[state.at];
+      const last = state.at === items.length - 1;
+      body.replaceChildren(
+        h('section.paper-task', {}, h('h2.h2', {}, c.title), ...blocks(c), draw(q, state.at + 1)),
+        h(
+          'div.row.paper-steps',
+          {},
+          h('button.btn.secondary', { type: 'button', disabled: state.at === 0, onclick: () => show(state.at - 1) }, iconEl('back'), t('Previous')),
+          last ? twice('', t('Hand in'), t('Press again to hand in'), handIn) : h('button.btn', { type: 'button', onclick: () => show(state.at + 1) }, t('Next'), iconEl('arrow')),
+        ),
+      );
+      paint();
+      window.scrollTo?.(0, 0);
+    };
     const bar = h('div.paper-bar', {}, clock, count, twice('.sm', t('Hand in'), t('Press again to hand in'), handIn));
-    page.replaceChildren(head(), bar, source(), ...tasks(draw), h('div.row', {}, twice('.lg', t('Hand in'), t('Press again to hand in'), handIn)), ...(sums ? [calculator()] : []));
-    tally();
+    page.replaceChildren(head(), bar, grid, body, ...(sums ? [calculator()] : []));
+    show(state.at ?? 0);
     const tick = setInterval(() => {
       if (!bar.isConnected || state.handed) return clearInterval(tick);
       clock.textContent = time(left());
@@ -138,7 +159,6 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
         handIn();
       }
     }, 1000);
-    window.scrollTo?.(0, 0);
   }
 
   function handIn() {
@@ -170,25 +190,87 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
     return h('div.stack', { style: '--gap: var(--s2)' }, state.ai?.[q.id] ? null : h('div.row', {}, btn), out);
   }
 
+  // After handing in: a square per question (right, wrong, partly right, empty or still to mark), one question
+  // at a time to look back at, and the mark behind a button once everything is marked.
   function results() {
-    const points = (q) => (q.options ? (state.answers[q.id] === q.answer ? q.points : 0) : state.marks[q.id]);
+    const points = (q) => (q.options ? (state.answers[q.id] === q.answer ? q.points : 0) : answered(q) ? state.marks[q.id] : 0);
+    const status = (q) => {
+      const p = points(q);
+      if (!answered(q)) return 'empty';
+      if (p === undefined) return 'open';
+      return p === q.points ? 'right' : p === 0 ? 'wrong' : 'part';
+    };
     const total = h('div.paper-score');
+    const grid = h('nav.paper-grid', { 'aria-label': t('Questions') });
+    const body = h('div');
+    let at = 0;
     const tally = () => {
-      const open = questions.filter((q) => points(q) === undefined).length;
+      const by = (s) => questions.filter((q) => status(q) === s).length;
+      const open = by('open');
       const score = questions.reduce((n, q) => n + (points(q) ?? 0), 0);
-      total.replaceChildren(
-        h('p.h2', {}, open ? tn(open, '{n} answer left to mark|{n} answers left to mark') : t('Your mark: {grade}', { grade: grade(score, max, paper.marks) })),
-        h('p.small', {}, `${score} / ${max} · ${paper.marks ? t('Mark from the official conversion table of this exam.') : t('The mark is an estimate: the real conversion table differs each year.')}`),
+      grid.replaceChildren(...items.map(({ q }, i) => square(i, `.${status(q)}${i === at ? '.here' : ''}`, () => show(i))));
+      const legend = h(
+        'p.small.paper-legend',
+        {},
+        [[t('Right'), 'right'], [t('Partly right'), 'part'], [t('Wrong'), 'wrong'], [t('Not answered'), 'empty'], [t('To mark'), 'open']]
+          .filter(([, s]) => by(s))
+          .map(([name, s]) => h('span', {}, h(`i.paper-dot.${s}`), `${name} ${by(s)}`)),
       );
+      if (open) {
+        const ai = h('button.btn.sm', { type: 'button', onclick: () => markAll(ai) }, t('Mark all with AI'));
+        total.replaceChildren(h('p.h2', {}, tn(open, '{n} answer left to mark|{n} answers left to mark')), h('p.small', {}, t('Open questions are marked against the model answer. Let Margin mark them, or give the points yourself.')), h('div.row', {}, ai), legend);
+      } else if (!state.revealed) {
+        total.replaceChildren(
+          h('p.h2', {}, t('Everything is marked.')),
+          legend,
+          h('div.row', {}, h('button.btn.lg', { type: 'button', onclick: () => ((state.revealed = true), save(), tally(), total.classList.add('revealed')) }, t('Reveal your grade'))),
+        );
+      } else {
+        const g = grade(score, max, paper.marks);
+        total.replaceChildren(
+          h('p.label', {}, t('Your grade')),
+          h(`p.paper-grade${Number(g.replace(',', '.')) >= 5.5 ? '.pass' : '.fail'}`, {}, g),
+          h('p.small', {}, `${score} / ${max} · ${paper.marks ? t('Mark from the official conversion table of this exam.') : t('The mark is an estimate: the real conversion table differs each year.')}`),
+          legend,
+        );
+      }
+    };
+    // Marks every answered open question that has no points yet, one after the other.
+    async function markAll(btn) {
+      btn.disabled = true;
+      for (const { q } of items) {
+        if (q.options || !answered(q) || state.marks[q.id] !== undefined) continue;
+        btn.textContent = t('Marking…');
+        try {
+          const r = await api(window.margin.markAnswer({ prompt: [q.text, q.prompt].filter(Boolean).join('\n'), model: q.model, points: q.points, answer: state.answers[q.id] }));
+          state.marks[q.id] = Math.max(0, Math.min(q.points, r.points));
+          (state.ai ??= {})[q.id] = `${t('AI: {n} of {max}', { n: r.points, max: q.points })}. ${r.feedback}`;
+          save();
+          tally();
+        } catch (e) {
+          if (e.code === 'PRO') proWall(() => window.margin.openPricing());
+          else toast(e.message);
+          break;
+        }
+      }
+      show(at);
+    }
+    const verdict = (q) => {
+      const s = status(q);
+      const text = { right: t('Right'), part: t('Partly right'), wrong: t('Wrong'), empty: t('Not answered'), open: t('To mark') }[s];
+      return h(`p.paper-verdict.${s}`, {}, s === 'open' ? text : `${text} · ${t('{n} of {max} points', { n: points(q), max: q.points })}`);
     };
     const draw = (q, n) => {
       if (q.options) {
         const picked = state.answers[q.id];
+        // With no answer, the right option is outlined, not filled green: nothing was earned.
+        const key = picked === undefined ? '.key' : '.right';
         return h(
           'div.paper-q',
           {},
+          verdict(q),
           ...questionHead(q, n),
-          h('div.options.locked', {}, q.options.map((o, i) => h(`button.option${i === q.answer ? '.right' : i === picked ? '.wrong' : '.dim'}`, { type: 'button', disabled: true }, h('span.k', {}, String.fromCharCode(65 + i)), h('span', {}, o), i === q.answer || i === picked ? h('span.mark', {}, i === q.answer ? t('Right') : t('Yours')) : null))),
+          h('div.options.locked', {}, q.options.map((o, i) => h(`button.option${i === q.answer ? key : i === picked ? '.wrong' : '.dim'}`, { type: 'button', disabled: true }, h('span.k', {}, String.fromCharCode(65 + i)), h('span', {}, o), i === q.answer || i === picked ? h('span.mark', {}, i === q.answer ? t('Correct answer') : t('Yours')) : null))),
           report(q),
         );
       }
@@ -201,8 +283,8 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
             onclick: () => {
               state.marks[q.id] = p;
               save();
-              marks.forEach((b, j) => (b.classList.toggle('secondary', j !== p), b.setAttribute('aria-pressed', String(j === p))));
               tally();
+              show(at);
             },
           },
           String(p),
@@ -211,19 +293,34 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
       return h(
         'div.paper-q',
         {},
+        verdict(q),
         ...questionHead(q, n),
         h('p.label', {}, t('Your answer')),
         h('p.bank-passage', {}, state.answers[q.id] || t('No answer')),
         h('p.label', {}, t('Model answer')),
         // A line ending in a colon is the answer key's own lead line, such as "Voorbeeld van een juiste berekening:".
         h('ul.paper-model', {}, q.model.map((line) => h(line.endsWith(':') ? 'li.lead' : 'li', {}, line))),
-        h('div.row', {}, h('span.small', {}, t('How many points do you give yourself?')), marks),
-        state.answers[q.id] ? aiMark(q, marks) : null,
+        answered(q) ? h('div.row', {}, h('span.small', {}, t('How many points do you give yourself?')), marks) : null,
+        answered(q) ? aiMark(q, marks) : null,
         report(q),
       );
     };
-    tally();
-    page.replaceChildren(head(twice('.secondary.sm', t('Start again'), t('Press again to clear your answers'), () => ((state = null), localStorage.removeItem(key(paper.id)), intro()))), total, source(), ...tasks(draw));
+    const show = (i) => {
+      at = Math.max(0, Math.min(items.length - 1, i));
+      const { q, c } = items[at];
+      body.replaceChildren(
+        h('section.paper-task', {}, h('h2.h2', {}, c.title), ...blocks(c), draw(q, at + 1)),
+        h(
+          'div.row.paper-steps',
+          {},
+          h('button.btn.secondary', { type: 'button', disabled: at === 0, onclick: () => show(at - 1) }, iconEl('back'), t('Previous')),
+          at < items.length - 1 ? h('button.btn', { type: 'button', onclick: () => show(at + 1) }, t('Next'), iconEl('arrow')) : null,
+        ),
+      );
+      tally();
+    };
+    page.replaceChildren(head(twice('.secondary.sm', t('Start again'), t('Press again to clear your answers'), () => ((state = null), localStorage.removeItem(key(paper.id)), intro()))), total, grid, source(), body);
+    show(0);
     window.scrollTo?.(0, 0);
   }
 
