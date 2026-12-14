@@ -747,4 +747,8 @@ export default {
   'Your grade': '你的成绩',
   '{n} of {max} points': '{n} / {max} 分',
   'Correct answer': '正确答案',
+  'Exam paused': '考试已暂停',
+  'The clock has stopped. The questions come back when you continue.': '计时已停止。继续后题目会重新显示。',
+  'Continue the exam': '继续考试',
+  'Pause the exam': '暂停考试',
 };

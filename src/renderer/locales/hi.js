@@ -747,4 +747,8 @@ export default {
   'Your grade': 'आपका ग्रेड',
   '{n} of {max} points': '{max} में से {n} अंक',
   'Correct answer': 'सही उत्तर',
+  'Exam paused': 'परीक्षा रुकी हुई है',
+  'The clock has stopped. The questions come back when you continue.': 'घड़ी रुकी है। जारी रखने पर प्रश्न वापस आएँगे।',
+  'Continue the exam': 'परीक्षा जारी रखें',
+  'Pause the exam': 'परीक्षा रोकें',
 };

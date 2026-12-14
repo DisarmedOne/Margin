@@ -747,4 +747,8 @@ export default {
   'Your grade': 'Notun',
   '{n} of {max} points': '{max} puandan {n}',
   'Correct answer': 'Doğru cevap',
+  'Exam paused': 'Sınav duraklatıldı',
+  'The clock has stopped. The questions come back when you continue.': 'Süre durdu. Devam ettiğinde sorular geri gelir.',
+  'Continue the exam': 'Sınava devam et',
+  'Pause the exam': 'Sınavı duraklat',
 };

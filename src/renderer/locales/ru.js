@@ -748,4 +748,8 @@ export default {
   'Your grade': 'Твоя оценка',
   '{n} of {max} points': '{n} из {max} баллов',
   'Correct answer': 'Верный ответ',
+  'Exam paused': 'Экзамен на паузе',
+  'The clock has stopped. The questions come back when you continue.': 'Время остановлено. Вопросы вернутся, когда продолжишь.',
+  'Continue the exam': 'Продолжить экзамен',
+  'Pause the exam': 'Поставить экзамен на паузу',
 };

@@ -794,7 +794,11 @@ body.no-sidebar .sidebar { display: none; }
 /* The subject page: one block per part, with its learning path as a numbered list. */
 .paper-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); padding: var(--s3) 0; background: var(--bg); border-bottom: 1px solid var(--rule); }
 .paper-clock { font: 600 20px var(--mono); font-variant-numeric: tabular-nums; }
-.paper-bar .btn { margin-left: auto; }
+.paper-actions { margin-left: auto; gap: var(--s2); }
+.paper-pause { width: 34px; min-width: 34px; padding: 0; justify-content: center; }
+.paper-pause svg { width: 16px; height: 16px; flex: none; }
+.paper-paused { display: grid; gap: var(--s2); max-width: 760px; margin: var(--s7) 0; padding: var(--s6); border: 1px dashed var(--rule-strong); border-radius: var(--radius); }
+.paper-paused[hidden], .paper-grid[hidden] { display: none; }
 .paper-task { display: grid; gap: var(--s4); max-width: 760px; margin: var(--s7) 0; }
 .paper-q { display: grid; gap: var(--s2); margin-top: var(--s5); }
 .paper-q .options { margin-top: var(--s2); }

@@ -858,4 +858,8 @@ export default {
   'Your grade': 'Je cijfer',
   '{n} of {max} points': '{n} van {max} punten',
   'Correct answer': 'Juiste antwoord',
+  'Exam paused': 'Examen gepauzeerd',
+  'The clock has stopped. The questions come back when you continue.': 'De klok staat stil. De vragen komen terug als je verdergaat.',
+  'Continue the exam': 'Ga verder met het examen',
+  'Pause the exam': 'Pauzeer het examen',
 };

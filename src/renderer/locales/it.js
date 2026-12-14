@@ -747,4 +747,8 @@ export default {
   'Your grade': 'Il tuo voto',
   '{n} of {max} points': '{n} su {max} punti',
   'Correct answer': 'Risposta giusta',
+  'Exam paused': 'Esame in pausa',
+  'The clock has stopped. The questions come back when you continue.': 'Il tempo è fermo. Le domande tornano quando riprendi.',
+  'Continue the exam': 'Riprendi l’esame',
+  'Pause the exam': 'Metti in pausa l’esame',
 };

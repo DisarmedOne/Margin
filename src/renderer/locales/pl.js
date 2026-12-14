@@ -748,4 +748,8 @@ export default {
   'Your grade': 'Twoja ocena',
   '{n} of {max} points': '{n} z {max} pkt',
   'Correct answer': 'Poprawna odpowiedź',
+  'Exam paused': 'Egzamin wstrzymany',
+  'The clock has stopped. The questions come back when you continue.': 'Zegar stoi. Pytania wrócą, gdy będziesz kontynuować.',
+  'Continue the exam': 'Wznów egzamin',
+  'Pause the exam': 'Wstrzymaj egzamin',
 };

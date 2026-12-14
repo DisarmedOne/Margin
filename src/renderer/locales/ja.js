@@ -747,4 +747,8 @@ export default {
   'Your grade': 'あなたの成績',
   '{n} of {max} points': '{max}点中{n}点',
   'Correct answer': '正解',
+  'Exam paused': '試験を一時停止中',
+  'The clock has stopped. The questions come back when you continue.': '時間は止まっています。再開すると問題が戻ります。',
+  'Continue the exam': '試験を再開',
+  'Pause the exam': '試験を一時停止',
 };

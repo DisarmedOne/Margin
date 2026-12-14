@@ -747,4 +747,8 @@ export default {
   'Your grade': 'Deine Note',
   '{n} of {max} points': '{n} von {max} Punkten',
   'Correct answer': 'Richtige Antwort',
+  'Exam paused': 'Prüfung pausiert',
+  'The clock has stopped. The questions come back when you continue.': 'Die Uhr steht still. Die Fragen kommen zurück, wenn du weitermachst.',
+  'Continue the exam': 'Prüfung fortsetzen',
+  'Pause the exam': 'Prüfung pausieren',
 };

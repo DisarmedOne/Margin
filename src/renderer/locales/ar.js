@@ -748,4 +748,8 @@ export default {
   'Your grade': 'درجتك',
   '{n} of {max} points': '{n} من {max} نقاط',
   'Correct answer': 'الإجابة الصحيحة',
+  'Exam paused': 'الامتحان متوقف مؤقتًا',
+  'The clock has stopped. The questions come back when you continue.': 'توقف المؤقت. تعود الأسئلة عندما تتابع.',
+  'Continue the exam': 'تابع الامتحان',
+  'Pause the exam': 'أوقف الامتحان مؤقتًا',
 };

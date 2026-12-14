@@ -60,7 +60,8 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
     paper.official
       ? h('div.paper-source', {}, h('p.small', {}, paper.official.source), h('div.row', {}, paper.official.links.map((l) => h('a.btn.secondary.sm', { href: l.url, target: '_blank', rel: 'noopener' }, L(l.label)))))
       : null;
-  const left = () => state.started + paper.minutes * 60e3 - Date.now();
+  // A pause stops the clock: the paused time is added back, and while paused "now" stands still.
+  const left = () => state.started + paper.minutes * 60e3 + (state.pausedMs ?? 0) - (state.paused ?? Date.now());
   const head = (extra) =>
     h('header.pagehead', {}, h('div.stack', {}, h('p.label', {}, examTitle), h('h1.h2', {}, title)), h('div.row', {}, h('button.btn.secondary.sm', { type: 'button', onclick: back }, t('Back')), extra ?? null));
 
@@ -147,11 +148,31 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
       paint();
       window.scrollTo?.(0, 0);
     };
-    const bar = h('div.paper-bar', {}, clock, count, twice('.sm', t('Hand in'), t('Press again to hand in'), handIn));
-    page.replaceChildren(head(), bar, grid, body, ...(sums ? [calculator()] : []));
+    // Paused, the questions are hidden, so the pause cannot be used as extra time.
+    const cover = h('div.paper-paused', {}, h('p.h2', {}, t('Exam paused')), h('p.small', {}, t('The clock has stopped. The questions come back when you continue.')));
+    const pause = h('button.btn.secondary.sm.paper-pause', { type: 'button' });
+    const paintPause = () => {
+      const on = Boolean(state.paused);
+      pause.replaceChildren(iconEl(on ? 'play' : 'pause'));
+      pause.setAttribute('aria-label', on ? t('Continue the exam') : t('Pause the exam'));
+      pause.title = pause.getAttribute('aria-label');
+      grid.hidden = body.hidden = on;
+      cover.hidden = !on;
+      clock.textContent = time(left());
+    };
+    pause.onclick = () => {
+      if (state.paused) ((state.pausedMs = (state.pausedMs ?? 0) + Date.now() - state.paused), (state.paused = null));
+      else state.paused = Date.now();
+      save();
+      paintPause();
+    };
+    const bar = h('div.paper-bar', {}, clock, count, h('div.row.paper-actions', {}, pause, twice('.sm', t('Hand in'), t('Press again to hand in'), handIn)));
+    page.replaceChildren(head(), bar, grid, body, cover, ...(sums ? [calculator()] : []));
+    paintPause();
     show(state.at ?? 0);
     const tick = setInterval(() => {
       if (!bar.isConnected || state.handed) return clearInterval(tick);
+      if (state.paused) return;
       clock.textContent = time(left());
       if (left() <= 0) {
         clearInterval(tick);
@@ -162,6 +183,7 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
   }
 
   function handIn() {
+    if (state.paused) ((state.pausedMs = (state.pausedMs ?? 0) + Date.now() - state.paused), (state.paused = null));
     state.handed = true;
     save();
     results();

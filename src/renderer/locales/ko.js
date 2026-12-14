@@ -747,4 +747,8 @@ export default {
   'Your grade': '내 점수',
   '{n} of {max} points': '{max}점 중 {n}점',
   'Correct answer': '정답',
+  'Exam paused': '시험 일시정지',
+  'The clock has stopped. The questions come back when you continue.': '시간이 멈췄어요. 계속하면 문제가 다시 나타나요.',
+  'Continue the exam': '시험 계속하기',
+  'Pause the exam': '시험 일시정지',
 };
