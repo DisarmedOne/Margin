@@ -724,4 +724,12 @@ export default {
   'You have already used an invite code.': 'Zaten bir davet kodu kullandın.',
   'Invite codes are for new accounts, in their first week.': 'Davet kodları yeni hesaplar içindir, ilk haftalarında.',
   'This device was first used with another account, so an invite code cannot be used on it.': 'Bu cihaz önce başka bir hesapla kullanıldı, bu yüzden burada davet kodu kullanılamaz.',
+  '{n} of {max} bonus papers earned': '{max} bonus belgeden {n} tanesi kazanıldı',
+  'Each friend who signs up with your link gives you one more free paper.': 'Bağlantınla kaydolan her arkadaş sana bir ücretsiz belge daha kazandırır.',
+  'You earned every bonus paper. Thanks for sharing Margin.': 'Tüm bonus belgeleri kazandın. Margin’i paylaştığın için teşekkürler.',
+  'Copy invite link': 'Davet bağlantısını kopyala',
+  'Invite link copied. Send it to a friend.': 'Davet bağlantısı kopyalandı. Bir arkadaşına gönder.',
+  'Your invite link: {link}': 'Davet bağlantın: {link}',
+  'Invite a friend to get one more free paper.': 'Bir ücretsiz belge daha için bir arkadaşını davet et.',
+  'Invite a friend, get a free paper': 'Arkadaşını davet et, belge kazan',
 };

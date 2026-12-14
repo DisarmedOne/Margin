@@ -1,4 +1,5 @@
 import { h, iconEl, api, toast, aiName } from '../ui.js';
+import { copyInviteLink } from '../invite.js';
 import { t, tn } from '../i18n.js';
 
 const MAX_FILES = 10; // the same limit as src/main/sources.js, which enforces it
@@ -66,6 +67,9 @@ export default function add(root, S, ctx) {
     } catch (e) {
       sending.busy = false;
       sending.error = e.message;
+      // Out of free papers: inviting a friend is the free way to get another.
+      const usage = await window.margin.paperUsage().catch(() => null);
+      sending.full = !!usage?.ok && !usage.data.unlimited && usage.data.used >= usage.data.max;
       if (alive) draw();
     }
   }
@@ -184,6 +188,9 @@ export default function add(root, S, ctx) {
         t('What is read from these files, including pictures, is sent to {ai}. Leave out names, grades and anything private.', { ai: aiName(S) }),
       ),
       draft.error ? h('p.error-text', { role: 'alert' }, draft.error) : null,
+      draft.error && draft.full
+        ? h('div.row', {}, h('p.small', {}, t('Invite a friend to get one more free paper.')), h('button.btn.sm.secondary', { type: 'button', onclick: copyInviteLink }, t('Copy invite link')))
+        : null,
       nav(
         () => go(1),
         h('button.btn.lg', { type: 'button', onclick: create, disabled: draft.busy }, draft.busy ? t('Adding…') : t('Make my lessons')),

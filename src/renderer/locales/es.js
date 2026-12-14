@@ -724,4 +724,12 @@ export default {
   'You have already used an invite code.': 'Ya has usado un código de invitación.',
   'Invite codes are for new accounts, in their first week.': 'Los códigos de invitación son para cuentas nuevas, en su primera semana.',
   'This device was first used with another account, so an invite code cannot be used on it.': 'Este dispositivo se usó primero con otra cuenta, así que no se puede usar un código de invitación en él.',
+  '{n} of {max} bonus papers earned': '{n} de {max} documentos extra ganados',
+  'Each friend who signs up with your link gives you one more free paper.': 'Cada amigo que se registre con tu enlace te da un documento gratis más.',
+  'You earned every bonus paper. Thanks for sharing Margin.': 'Has ganado todos los documentos extra. Gracias por compartir Margin.',
+  'Copy invite link': 'Copiar enlace de invitación',
+  'Invite link copied. Send it to a friend.': 'Enlace de invitación copiado. Envíaselo a un amigo.',
+  'Your invite link: {link}': 'Tu enlace de invitación: {link}',
+  'Invite a friend to get one more free paper.': 'Invita a un amigo para conseguir un documento gratis más.',
+  'Invite a friend, get a free paper': 'Invita a un amigo, gana un documento',
 };

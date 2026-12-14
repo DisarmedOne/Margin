@@ -724,4 +724,12 @@ export default {
   'You have already used an invite code.': 'आप पहले ही एक आमंत्रण कोड इस्तेमाल कर चुके हैं।',
   'Invite codes are for new accounts, in their first week.': 'आमंत्रण कोड नए खातों के लिए हैं, उनके पहले हफ़्ते में।',
   'This device was first used with another account, so an invite code cannot be used on it.': 'यह डिवाइस पहले किसी दूसरे खाते के साथ इस्तेमाल हुआ था, इसलिए इस पर आमंत्रण कोड इस्तेमाल नहीं हो सकता।',
+  '{n} of {max} bonus papers earned': '{max} में से {n} बोनस पेपर कमाए',
+  'Each friend who signs up with your link gives you one more free paper.': 'आपके लिंक से साइन अप करने वाला हर दोस्त आपको एक और मुफ़्त पेपर देता है।',
+  'You earned every bonus paper. Thanks for sharing Margin.': 'आपने सारे बोनस पेपर कमा लिए। Margin शेयर करने के लिए धन्यवाद।',
+  'Copy invite link': 'आमंत्रण लिंक कॉपी करें',
+  'Invite link copied. Send it to a friend.': 'आमंत्रण लिंक कॉपी हो गया। इसे किसी दोस्त को भेजें।',
+  'Your invite link: {link}': 'आपका आमंत्रण लिंक: {link}',
+  'Invite a friend to get one more free paper.': 'एक और मुफ़्त पेपर के लिए किसी दोस्त को आमंत्रित करें।',
+  'Invite a friend, get a free paper': 'दोस्त को बुलाएँ, मुफ़्त पेपर पाएँ',
 };

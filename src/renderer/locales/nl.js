@@ -836,4 +836,12 @@ export default {
   'You have already used an invite code.': 'Je hebt al een uitnodigingscode gebruikt.',
   'Invite codes are for new accounts, in their first week.': 'Uitnodigingscodes zijn voor nieuwe accounts, in hun eerste week.',
   'This device was first used with another account, so an invite code cannot be used on it.': 'Dit apparaat is eerst met een ander account gebruikt, dus hier kan geen uitnodigingscode worden gebruikt.',
+  '{n} of {max} bonus papers earned': '{n} van {max} bonuspapers verdiend',
+  'Each friend who signs up with your link gives you one more free paper.': 'Elke vriend die zich aanmeldt met jouw link geeft jou één gratis paper extra.',
+  'You earned every bonus paper. Thanks for sharing Margin.': 'Je hebt alle bonuspapers verdiend. Bedankt voor het delen van Margin.',
+  'Copy invite link': 'Uitnodigingslink kopiëren',
+  'Invite link copied. Send it to a friend.': 'Uitnodigingslink gekopieerd. Stuur hem naar een vriend.',
+  'Your invite link: {link}': 'Jouw uitnodigingslink: {link}',
+  'Invite a friend to get one more free paper.': 'Nodig een vriend uit voor één gratis paper extra.',
+  'Invite a friend, get a free paper': 'Nodig een vriend uit, krijg een gratis paper',
 };

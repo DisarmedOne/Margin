@@ -725,4 +725,12 @@ export default {
   'You have already used an invite code.': 'لقد استخدمت رمز دعوة من قبل.',
   'Invite codes are for new accounts, in their first week.': 'رموز الدعوة للحسابات الجديدة، في أسبوعها الأول.',
   'This device was first used with another account, so an invite code cannot be used on it.': 'استُخدم هذا الجهاز أولًا مع حساب آخر، لذلك لا يمكن استخدام رمز دعوة عليه.',
+  '{n} of {max} bonus papers earned': 'تم كسب {n} من {max} مستندات إضافية',
+  'Each friend who signs up with your link gives you one more free paper.': 'كل صديق يسجّل برابطك يمنحك مستندًا مجانيًا إضافيًا.',
+  'You earned every bonus paper. Thanks for sharing Margin.': 'لقد كسبت كل المستندات الإضافية. شكرًا لمشاركتك Margin.',
+  'Copy invite link': 'نسخ رابط الدعوة',
+  'Invite link copied. Send it to a friend.': 'تم نسخ رابط الدعوة. أرسله إلى صديق.',
+  'Your invite link: {link}': 'رابط دعوتك: {link}',
+  'Invite a friend to get one more free paper.': 'ادعُ صديقًا لتحصل على مستند مجاني إضافي.',
+  'Invite a friend, get a free paper': 'ادعُ صديقًا واحصل على مستند مجاني',
 };

@@ -724,4 +724,12 @@ export default {
   'You have already used an invite code.': '你已经用过邀请码了。',
   'Invite codes are for new accounts, in their first week.': '邀请码仅限新账号在注册后第一周内使用。',
   'This device was first used with another account, so an invite code cannot be used on it.': '这台设备最先由另一个账号使用，因此不能在这里使用邀请码。',
+  '{n} of {max} bonus papers earned': '已获得 {n} / {max} 份奖励资料',
+  'Each friend who signs up with your link gives you one more free paper.': '每位用你的链接注册的朋友，都会让你多得一份免费资料。',
+  'You earned every bonus paper. Thanks for sharing Margin.': '你已获得全部奖励资料。感谢分享 Margin。',
+  'Copy invite link': '复制邀请链接',
+  'Invite link copied. Send it to a friend.': '邀请链接已复制。发给朋友吧。',
+  'Your invite link: {link}': '你的邀请链接：{link}',
+  'Invite a friend to get one more free paper.': '邀请一位朋友，多得一份免费资料。',
+  'Invite a friend, get a free paper': '邀请朋友，得免费资料',
 };

@@ -724,4 +724,12 @@ export default {
   'You have already used an invite code.': '이미 초대 코드를 사용했어요.',
   'Invite codes are for new accounts, in their first week.': '초대 코드는 가입 후 첫 주 동안 새 계정만 쓸 수 있어요.',
   'This device was first used with another account, so an invite code cannot be used on it.': '이 기기는 다른 계정에서 먼저 사용되어 여기서는 초대 코드를 쓸 수 없어요.',
+  '{n} of {max} bonus papers earned': '받은 보너스 자료: {max}개 중 {n}개',
+  'Each friend who signs up with your link gives you one more free paper.': '내 링크로 가입한 친구 한 명마다 무료 자료가 하나씩 늘어나요.',
+  'You earned every bonus paper. Thanks for sharing Margin.': '보너스 자료를 모두 받았어요. Margin을 알려줘서 고마워요.',
+  'Copy invite link': '초대 링크 복사',
+  'Invite link copied. Send it to a friend.': '초대 링크를 복사했어요. 친구에게 보내세요.',
+  'Your invite link: {link}': '내 초대 링크: {link}',
+  'Invite a friend to get one more free paper.': '친구를 초대하면 무료 자료를 하나 더 받아요.',
+  'Invite a friend, get a free paper': '친구 초대하고 무료 자료 받기',
 };

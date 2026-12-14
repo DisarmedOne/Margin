@@ -724,4 +724,12 @@ export default {
   'You have already used an invite code.': '招待コードはすでに使用済みです。',
   'Invite codes are for new accounts, in their first week.': '招待コードは新しいアカウント用で、最初の1週間だけ使えます。',
   'This device was first used with another account, so an invite code cannot be used on it.': 'この端末は先に別のアカウントで使われたため、ここでは招待コードを使えません。',
+  '{n} of {max} bonus papers earned': '獲得したボーナスペーパー：{n} / {max}',
+  'Each friend who signs up with your link gives you one more free paper.': 'あなたのリンクで登録した友だち1人につき、無料のペーパーが1つ増えます。',
+  'You earned every bonus paper. Thanks for sharing Margin.': 'ボーナスペーパーをすべて獲得しました。Margin を紹介してくれてありがとう。',
+  'Copy invite link': '招待リンクをコピー',
+  'Invite link copied. Send it to a friend.': '招待リンクをコピーしました。友だちに送ってください。',
+  'Your invite link: {link}': 'あなたの招待リンク：{link}',
+  'Invite a friend to get one more free paper.': '友だちを招待すると、無料のペーパーが1つ増えます。',
+  'Invite a friend, get a free paper': '友だちを招待して無料ペーパー',
 };

@@ -2,6 +2,7 @@ import { proName } from './plan.js';
 import { makeAccountSync } from './account-sync.js';
 import { proWall } from './pro-wall.js';
 import { askName } from './name-step.js';
+import { copyInviteLink } from './invite.js';
 import { KEY as SCHOOL_KEY } from './school-step.js';
 import { makeTopbar } from './topbar.js';
 import { h, iconEl, api, toast, setSound, plain, sound } from './ui.js';
@@ -245,6 +246,8 @@ function renderSidebar() {
               h('span.label', {}, t('Free plan')),
               h('button.btn.sm.buy', { type: 'button', onclick: () => window.margin.openPricing() }, t('Upgrade')),
             ),
+      // The free way to more papers, one click from anywhere.
+      S.planName === null ? h('button.link.sideinvite', { type: 'button', onclick: copyInviteLink }, iconEl('plus'), t('Invite a friend, get a free paper')) : null,
       h(
         `div.goal${met ? '.met' : ''}`,
         { title: met ? t('Daily goal reached') : t("{n} XP to today's goal", { n: goal - today }) },

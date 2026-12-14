@@ -1,5 +1,6 @@
 import { h, iconEl, api, ago, clock, toast, aiName, plain } from '../ui.js';
 import { t, tn } from '../i18n.js';
+import { inviteCard } from '../invite.js';
 
 export function nextChapter(p) {
   const n = p.outline.chapters.length;
@@ -68,11 +69,14 @@ export default function library(root, S, ctx) {
   return () => clearInterval(tick);
 }
 
-// How many of the account's papers are used. Stays hidden if the server cannot be reached.
+// How many of the account's papers are used, beside what inviting friends earns.
+// Stays hidden if the server cannot be reached, and for accounts without a limit.
 function paperQuota() {
   const box = h('section.quota', { style: 'display: none' });
+  const row = h('div.quota-row', {}, box);
   window.margin.paperUsage().then((r) => {
     if (!r.ok || r.data.unlimited) return;
+    row.append(inviteCard());
     const { used, max } = r.data;
     box.classList.toggle('full', used >= max);
     box.replaceChildren(
@@ -84,7 +88,7 @@ function paperQuota() {
     );
     box.style.display = '';
   });
-  return box;
+  return row;
 }
 
 function continueCard(p, ctx) {

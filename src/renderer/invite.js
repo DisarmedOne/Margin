@@ -14,6 +14,42 @@ const REFUSED = {
   device: 'This device was first used with another account, so an invite code cannot be used on it.',
 };
 
+// Copies the signed-in person's invite link. Gives the invite details, or null if they could not be loaded.
+export async function copyInviteLink() {
+  try {
+    const r = await api(window.margin.invite());
+    try {
+      await navigator.clipboard.writeText(LINK + r.code);
+      toast(t('Invite link copied. Send it to a friend.'));
+    } catch {
+      toast(t('Your invite link: {link}', { link: LINK + r.code }));
+    }
+    return r;
+  } catch (e) {
+    toast(e.message);
+    return null;
+  }
+}
+
+// The library's card beside the paper count: what inviting has earned, and the link in one click.
+export function inviteCard() {
+  const box = h('section.quota.bonus', { style: 'display: none' });
+  api(window.margin.invite()).then(
+    (r) => {
+      const left = r.max - r.earned;
+      box.replaceChildren(
+        h('p.h3', {}, t('{n} of {max} bonus papers earned', { n: r.earned, max: r.max })),
+        h('div.segments', { 'aria-hidden': 'true' }, Array.from({ length: r.max }, (_, i) => h(`i${i < r.earned ? '.done' : ''}`))),
+        h('p.small', {}, left ? t('Each friend who signs up with your link gives you one more free paper.') : t('You earned every bonus paper. Thanks for sharing Margin.')),
+        left ? h('div', {}, h('button.btn.sm', { type: 'button', onclick: copyInviteLink }, t('Copy invite link'))) : null,
+      );
+      box.style.display = '';
+    },
+    () => {},
+  );
+  return box;
+}
+
 export function inviteBlock() {
   const mine = h('div.stack', { style: '--gap: var(--s2)' }, h('p.small', {}, t('Loading…')));
   api(window.margin.invite()).then(

@@ -725,4 +725,12 @@ export default {
   'You have already used an invite code.': 'Ты уже использовал код приглашения.',
   'Invite codes are for new accounts, in their first week.': 'Коды приглашения — для новых аккаунтов, в первую неделю.',
   'This device was first used with another account, so an invite code cannot be used on it.': 'Это устройство сначала использовалось с другим аккаунтом, поэтому код приглашения на нём использовать нельзя.',
+  '{n} of {max} bonus papers earned': 'Получено бонусных документов: {n} из {max}',
+  'Each friend who signs up with your link gives you one more free paper.': 'Каждый друг, который зарегистрируется по твоей ссылке, даёт тебе ещё один бесплатный документ.',
+  'You earned every bonus paper. Thanks for sharing Margin.': 'Ты получил все бонусные документы. Спасибо, что делишься Margin.',
+  'Copy invite link': 'Копировать ссылку-приглашение',
+  'Invite link copied. Send it to a friend.': 'Ссылка скопирована. Отправь её другу.',
+  'Your invite link: {link}': 'Твоя ссылка-приглашение: {link}',
+  'Invite a friend to get one more free paper.': 'Пригласи друга и получи ещё один бесплатный документ.',
+  'Invite a friend, get a free paper': 'Пригласи друга — получи документ',
 };
