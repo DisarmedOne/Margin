@@ -2,6 +2,12 @@ import { h, iconEl, api, sound, toast } from '../ui.js';
 import { t, tn, getLang } from '../i18n.js';
 import { proWall } from '../pro-wall.js';
 import examPaper from './exam-paper.js';
+import { reportBtn } from '../report.js';
+import { calculator } from '../calculator.js';
+
+// Subjects where a calculator helps.
+const SUMS = /math|econom|physics|chemistry|biology|geography/;
+const needsSums = (exam) => (exam.filters?.subject ?? []).some((s) => SUMS.test(s));
 
 // Search: ready-made practice questions (no AI). One page per choice (section, country, stage, ...), with the
 // last practice and the bookmarks on the first page.
@@ -246,7 +252,7 @@ export default function bank(root, S, ctx) {
     }
     open = null; // leaving the subject page: its late redraw must not land here
     const mine = (run = {});
-    await examPaper({ page, meta, title: L(meta.title), examTitle: L(exam.title), back: () => showExam(exam), blocks, isCurrent: () => alive && run === mine });
+    await examPaper({ page, meta, sums: needsSums(exam), title: L(meta.title), examTitle: L(exam.title), back: () => showExam(exam), blocks, isCurrent: () => alive && run === mine });
   }
 
   function partCard(exam, part, whole) {
@@ -298,7 +304,7 @@ export default function bank(root, S, ctx) {
     const anchors = new Map();
     const sections = groups.map((g) =>
       h('section.bank-all', {}, h('h2.h2', {}, L(g.part.title)), ...g.lessons.map((l) => {
-        const el = h('article.bank-lesson', {}, h('p.label', {}, l.topic), h('h3.h2', {}, l.title), ...blocks(l));
+        const el = h('article.bank-lesson', {}, h('p.label', {}, l.topic), h('h3.h2', {}, l.title), ...blocks(l), report(g.part.id, l.id, l.title));
         anchors.set(l.id, el);
         return el;
       })),
@@ -337,6 +343,7 @@ export default function bank(root, S, ctx) {
                 q.image ? figure(q.image) : null,
                 h('ol.bank-q-options', {}, q.options.map((o, i) => h('li' + (i === q.answer ? '.right' : ''), {}, h('span.k', {}, String.fromCharCode(65 + i)), h('span', {}, o)))),
                 h('p.small.bank-why', {}, q.explanation),
+                report(part.id, q.id, q.prompt),
               ),
             ),
           ),
@@ -400,6 +407,7 @@ export default function bank(root, S, ctx) {
     page.replaceChildren(
       head(`${L(run.exam.title)} · ${l.topic}`, l.title, () => showExam(run.exam)),
       h('article.bank-lesson', {}, blocks(l)),
+      report(run.unit === run.exam ? run.exam.id : run.unit.id, l.id, l.title),
       h('div.row', { style: 'margin-top: var(--s6)' }, h('button.btn.lg', { onclick: question }, t('Continue'), iconEl('arrow'))),
     );
     window.scrollTo?.(0, 0);
@@ -483,30 +491,17 @@ export default function bank(root, S, ctx) {
           q.image ? figure(q.image) : null,
           h('p.h3', {}, q.prompt),
           opts,
+          needsSums(run.exam) ? calculator() : null,
           locked ? h('p.small.bank-why', {}, q.explanation) : null,
           locked && q.source ? h('p.label', {}, q.source) : null,
-          locked ? h('div.row', {}, h('button.btn.lg', { onclick: advance }, t('Next'), iconEl('arrow')), run.picked !== q.answer && lessonFor(q.topic) ? h('button.btn.secondary', { onclick: () => lesson(lessonFor(q.topic)) }, t('Learn this')) : null, reportBtn(q)) : null,
+          locked ? h('div.row', {}, h('button.btn.lg', { onclick: advance }, t('Next'), iconEl('arrow')), run.picked !== q.answer && lessonFor(q.topic) ? h('button.btn.secondary', { onclick: () => lesson(lessonFor(q.topic)) }, t('Learn this')) : null, report(q.set ?? run.unit.id, q.id, q.prompt)) : null,
         ),
       ),
     );
   }
 
-  // Tells us a question is wrong. Needs an account; one report per question.
-  const reported = new Set();
-  function reportBtn(q) {
-    if (window.margin.noReport) return null; // the web version has no accounts to report from
-    const done = reported.has(q.id);
-    return h('button.btn.secondary', { disabled: done, onclick: async () => {
-      try {
-        await api(window.margin.bankReport(q.set ?? run.unit.id, q.id, ''));
-        reported.add(q.id);
-        toast(t('Thanks. We will check this question.'));
-        question();
-      } catch (e) {
-        toast(e.message);
-      }
-    } }, done ? t('Reported') : t('Report a mistake'));
-  }
+  // Tells us something is wrong. Needs an account; one report per question or lesson for each account.
+  const report = (set, id, about) => reportBtn((note) => window.margin.bankReport(set, id, [note, about].filter(Boolean).join(' | ').slice(0, 300)), id);
 
   function answer(q, i) {
     run.picked = i;

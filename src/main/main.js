@@ -905,6 +905,14 @@ function registerIpc() {
     if (typeof id !== 'string' || typeof qid !== 'string' || !S().account) throw new ai.MarginError('SIGNIN', 'Sign in to report a mistake.');
     return limitApi.report(id, qid, typeof note === 'string' ? note.slice(0, 300) : '');
   });
+  // A mistake in something the AI wrote. Kept with the question reports.
+  handle('ai:report', async (text) => {
+    if (!S().account) throw new ai.MarginError('SIGNIN', 'Sign in to report a mistake.');
+    const note = String(text).trim().slice(0, 300);
+    let n = 5381;
+    for (const c of note) n = (n * 33 + c.codePointAt(0)) >>> 0;
+    return limitApi.report('ai', `ai-${n.toString(36)}`, note);
+  });
   handle('review:due', dueCards);
   handle('review:rate', rateCard);
   handle('profile:get', profileView);

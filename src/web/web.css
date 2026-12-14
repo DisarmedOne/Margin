@@ -62,3 +62,4 @@
 
 /* The Android app (shim.js): no way to a checkout outside Google Play, and no switcher to apps that have one. */
 .store .buy, .store .apps { display: none !important; }
+@media (max-width: 760px) { .calc { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } .calc-panel { max-height: calc(100vh - 170px); } }

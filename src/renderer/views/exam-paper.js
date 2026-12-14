@@ -1,5 +1,7 @@
 import { h, api, toast } from '../ui.js';
 import { t, tn } from '../i18n.js';
+import { reportBtn } from '../report.js';
+import { calculator } from '../calculator.js';
 
 // A full practice exam on one page, with a clock. Multiple choice is marked by the app, open questions by
 // the learner against the model answer, like a marking scheme. Answers are kept on this device until the
@@ -34,7 +36,7 @@ function twice(cls, label, confirm, run) {
   return btn;
 }
 
-export default async function examPaper({ page, meta, title, examTitle, back, blocks, isCurrent }) {
+export default async function examPaper({ page, meta, title, examTitle, sums, back, blocks, isCurrent }) {
   let paper;
   try {
     paper = await api(window.margin.bankPaper(meta.file));
@@ -82,6 +84,8 @@ export default async function examPaper({ page, meta, title, examTitle, back, bl
     h('p.paper-prompt', {}, q.prompt),
   ];
 
+  const report = (q) => reportBtn((note) => window.margin.bankReport(paper.id, q.id, [note, q.prompt].filter(Boolean).join(' | ').slice(0, 300)), q.id);
+
   function sheet() {
     if (left() <= 0) return handIn();
     const clock = h('span.paper-clock', { role: 'timer' }, time(left()));
@@ -109,15 +113,15 @@ export default async function examPaper({ page, meta, title, examTitle, back, bl
             h('span', {}, o),
           ),
         );
-        return h('div.paper-q', {}, ...questionHead(q, n), h('div.options', {}, buttons));
+        return h('div.paper-q', {}, ...questionHead(q, n), h('div.options', {}, buttons), report(q));
       }
       const box = h('textarea.textarea.paper-answer', { 'aria-label': q.prompt, maxlength: '2000' });
       box.value = state.answers[q.id] ?? '';
       box.oninput = () => set(q, box.value);
-      return h('div.paper-q', {}, ...questionHead(q, n), box);
+      return h('div.paper-q', {}, ...questionHead(q, n), box, report(q));
     };
     const bar = h('div.paper-bar', {}, clock, count, twice('.sm', t('Hand in'), t('Press again to hand in'), handIn));
-    page.replaceChildren(head(), bar, ...tasks(draw), h('div.row', {}, twice('.lg', t('Hand in'), t('Press again to hand in'), handIn)));
+    page.replaceChildren(head(), bar, ...tasks(draw), h('div.row', {}, twice('.lg', t('Hand in'), t('Press again to hand in'), handIn)), ...(sums ? [calculator()] : []));
     tally();
     const tick = setInterval(() => {
       if (!bar.isConnected || state.handed) return clearInterval(tick);
@@ -156,6 +160,7 @@ export default async function examPaper({ page, meta, title, examTitle, back, bl
           {},
           ...questionHead(q, n),
           h('div.options.locked', {}, q.options.map((o, i) => h(`button.option${i === q.answer ? '.right' : i === picked ? '.wrong' : '.dim'}`, { type: 'button', disabled: true }, h('span.k', {}, String.fromCharCode(65 + i)), h('span', {}, o), i === q.answer || i === picked ? h('span.mark', {}, i === q.answer ? t('Right') : t('Yours')) : null))),
+          report(q),
         );
       }
       const marks = Array.from({ length: q.points + 1 }, (_, p) =>
@@ -183,6 +188,7 @@ export default async function examPaper({ page, meta, title, examTitle, back, bl
         h('p.label', {}, t('Model answer')),
         h('ul.paper-model', {}, q.model.map((line) => h('li', {}, line))),
         h('div.row', {}, h('span.small', {}, t('How many points do you give yourself?')), marks),
+        report(q),
       );
     };
     tally();

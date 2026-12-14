@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('margin', {
   bankSet: (id) => call('bank:set', id),
   bankPaper: (file) => call('bank:paper', file),
   bankAnswer: (id, qid, correct) => call('bank:answer', id, qid, correct),
+  reportAi: (text) => call('ai:report', text),
   bankReport: (id, qid, note) => call('bank:report', id, qid, note),
   setSettings: (patch) => call('settings:set', patch),
   sendCode: (email) => call('account:send', email),

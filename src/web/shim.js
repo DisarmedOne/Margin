@@ -1026,7 +1026,6 @@ window.margin = {
   }),
 
   // Practice bank (no account needed)
-  noReport: true,
   bankIndex: guardBank(async () => bank.cleanIndex(await bankFile('index.json'))),
   bankNext: guardBank(async (id, topic) => {
     const qs = await questions(id);
@@ -1058,7 +1057,14 @@ window.margin = {
     }
     return Promise.resolve(ok(null));
   },
-  bankReport: never,
+  bankReport: handle(async (set, question, note) => {
+    const sentIt = await rpc('bank_report', { p_set: set, p_question: question, p_note: String(note ?? '').slice(0, 300) }).catch((e) => {
+      if (e.code === 'SERVER') return false;
+      throw e;
+    });
+    if (!sentIt) throw new MarginError('WEB', 'Could not send the report. Write to support@steelfable.com.');
+    return true;
+  }),
 
   // Parts of the desktop app that have no meaning in a browser
   listExams: handle(listExams),
