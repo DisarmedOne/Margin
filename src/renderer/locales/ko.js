@@ -539,7 +539,7 @@ export default {
   'Add card': '카드 추가',
   'Create your cards': '내 카드 만들기',
   'A free Steelfable account is optional, except for study groups. New here? The same steps create one.': '무료 Steelfable 계정은 스터디 그룹을 제외하면 선택 사항입니다. 처음이신가요? 같은 단계로 계정이 만들어집니다.',
-  'By continuing, you confirm you are 18 or older and agree to the terms.': '계속하면 만 18세 이상임을 확인하고 약관에 동의하는 것입니다.',
+  'By continuing, you confirm you are 13 or older, with a parent’s permission if you are under 16, and agree to the terms.': '계속하면 만 13세 이상이며, 16세 미만이라면 보호자의 허락을 받았음을 확인하고 약관에 동의하는 것입니다.',
   'Not now': '나중에',
   'Not signed in.': '로그인하지 않았습니다.',
   'Sign in to use study groups.': '스터디 그룹을 사용하려면 로그인하세요.',

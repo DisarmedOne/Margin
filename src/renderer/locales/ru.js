@@ -540,7 +540,7 @@ export default {
   'Add card': 'Добавить карточку',
   'Create your cards': 'Создать свои карточки',
   'A free Steelfable account is optional, except for study groups. New here? The same steps create one.': 'Бесплатный аккаунт Steelfable не обязателен, кроме учебных групп. Впервые здесь? Те же шаги создадут аккаунт.',
-  'By continuing, you confirm you are 18 or older and agree to the terms.': 'Продолжая, вы подтверждаете, что вам есть 18 лет, и принимаете условия.',
+  'By continuing, you confirm you are 13 or older, with a parent’s permission if you are under 16, and agree to the terms.': 'Продолжая, вы подтверждаете, что вам 13 лет или больше, а если меньше 16 — что у вас есть разрешение родителя, и принимаете условия.',
   'Not now': 'Не сейчас',
   'Not signed in.': 'Вы не вошли.',
   'Sign in to use study groups.': 'Войдите, чтобы пользоваться учебными группами.',

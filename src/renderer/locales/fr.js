@@ -539,7 +539,7 @@ export default {
   'Add card': 'Ajouter la carte',
   'Create your cards': 'Créez vos cartes',
   'A free Steelfable account is optional, except for study groups. New here? The same steps create one.': 'Un compte Steelfable gratuit est facultatif, sauf pour les groupes d’étude. Nouveau ici ? Les mêmes étapes en créent un.',
-  'By continuing, you confirm you are 18 or older and agree to the terms.': 'En continuant, vous confirmez avoir 18 ans ou plus et acceptez les conditions.',
+  'By continuing, you confirm you are 13 or older, with a parent’s permission if you are under 16, and agree to the terms.': 'En continuant, vous confirmez avoir 13 ans ou plus, avec l’accord d’un parent si vous avez moins de 16 ans, et acceptez les conditions.',
   'Not now': 'Pas maintenant',
   'Not signed in.': 'Non connecté.',
   'Sign in to use study groups.': 'Connectez-vous pour utiliser les groupes d’étude.',

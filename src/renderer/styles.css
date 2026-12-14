@@ -797,6 +797,7 @@ body.no-sidebar .sidebar { display: none; }
 .paper-prompt { font: 400 18px/1.55 var(--serif); white-space: pre-line; user-select: text; }
 .paper-answer.textarea { min-height: 90px; }
 .paper-model { margin: 0; padding-left: var(--s5); color: var(--ink-2); line-height: 1.6; }
+.paper-model .lead { list-style: none; margin-left: calc(-1 * var(--s5)); font-style: italic; color: var(--ink-3); }
 .paper-score { max-width: 760px; }
 .report-form { display: flex; flex-wrap: wrap; gap: var(--s2); max-width: 560px; }
 .report-form .input { flex: 1 1 220px; width: auto; }

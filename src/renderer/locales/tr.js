@@ -539,7 +539,7 @@ export default {
   'Add card': 'Kart ekle',
   'Create your cards': 'Kartlarını oluştur',
   'A free Steelfable account is optional, except for study groups. New here? The same steps create one.': 'Ücretsiz Steelfable hesabı, çalışma grupları dışında isteğe bağlıdır. İlk kez mi geliyorsun? Aynı adımlar bir hesap oluşturur.',
-  'By continuing, you confirm you are 18 or older and agree to the terms.': 'Devam ederek 18 yaşında veya daha büyük olduğunu onaylar ve koşulları kabul etmiş olursun.',
+  'By continuing, you confirm you are 13 or older, with a parent’s permission if you are under 16, and agree to the terms.': 'Devam ederek 13 yaşında veya daha büyük olduğunu, 16 yaşından küçüksen bir ebeveynin izni olduğunu onaylar ve şartları kabul edersin.',
   'Not now': 'Şimdi değil',
   'Not signed in.': 'Giriş yapılmadı.',
   'Sign in to use study groups.': 'Çalışma gruplarını kullanmak için giriş yap.',

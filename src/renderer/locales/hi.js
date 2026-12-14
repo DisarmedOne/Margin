@@ -539,7 +539,7 @@ export default {
   'Add card': 'कार्ड जोड़ें',
   'Create your cards': 'अपने कार्ड बनाएँ',
   'A free Steelfable account is optional, except for study groups. New here? The same steps create one.': 'मुफ़्त Steelfable खाता वैकल्पिक है, सिवाय स्टडी ग्रुप के। नए हैं? इन्हीं चरणों से खाता बन जाता है।',
-  'By continuing, you confirm you are 18 or older and agree to the terms.': 'आगे बढ़कर आप पुष्टि करते हैं कि आपकी उम्र 18 साल या उससे अधिक है, और आप शर्तों से सहमत होते हैं।',
+  'By continuing, you confirm you are 13 or older, with a parent’s permission if you are under 16, and agree to the terms.': 'आगे बढ़कर आप पुष्टि करते हैं कि आपकी उम्र 13 साल या उससे अधिक है, 16 से कम होने पर माता-पिता की अनुमति के साथ, और आप शर्तों से सहमत होते हैं।',
   'Not now': 'अभी नहीं',
   'Not signed in.': 'साइन इन नहीं किया है।',
   'Sign in to use study groups.': 'स्टडी ग्रुप इस्तेमाल करने के लिए साइन इन करें।',

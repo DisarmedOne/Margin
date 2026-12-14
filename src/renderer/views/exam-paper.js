@@ -215,7 +215,8 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
         h('p.label', {}, t('Your answer')),
         h('p.bank-passage', {}, state.answers[q.id] || t('No answer')),
         h('p.label', {}, t('Model answer')),
-        h('ul.paper-model', {}, q.model.map((line) => h('li', {}, line))),
+        // A line ending in a colon is the answer key's own lead line, such as "Voorbeeld van een juiste berekening:".
+        h('ul.paper-model', {}, q.model.map((line) => h(line.endsWith(':') ? 'li.lead' : 'li', {}, line))),
         h('div.row', {}, h('span.small', {}, t('How many points do you give yourself?')), marks),
         state.answers[q.id] ? aiMark(q, marks) : null,
         report(q),

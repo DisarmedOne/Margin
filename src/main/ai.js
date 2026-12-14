@@ -200,6 +200,7 @@ Rules for everything you write:
 - Every question is one plain sentence or short scenario that makes sense on first reading. A fill-in-the-blank sentence reads naturally with the right answer in it, and all its options fit the grammar.
 - Before you finish, check each statement, correct answer and explanation against the document, and rewrite any that go further than it does.
 - Write for a smart non-specialist: plain words, short sentences, concrete examples taken from the paper.
+- Learners include school pupils from age 13. Keep every question, scenario, example and explanation suitable for them: nothing sexual, graphic, hateful or frightening beyond what the document itself needs to teach its subject, and no personal, medical or legal advice.
 - Write math in plain Unicode (x², √n, ≤, Σ, α), never LaTeX.
 - Never use emoji or exclamation marks.
 - In explanatory prose, wrap the one or two most important terms of a passage in **double asterisks**. Use no other markdown anywhere.`;

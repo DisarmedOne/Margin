@@ -540,7 +540,7 @@ export default {
   'Add card': 'إضافة بطاقة',
   'Create your cards': 'أنشئ بطاقاتك',
   'A free Steelfable account is optional, except for study groups. New here? The same steps create one.': 'حساب Steelfable المجاني اختياري، إلا للمجموعات الدراسية. جديد هنا؟ الخطوات نفسها تنشئ حسابًا.',
-  'By continuing, you confirm you are 18 or older and agree to the terms.': 'بالمتابعة، فإنك تؤكد أن عمرك 18 عامًا أو أكثر وتوافق على الشروط.',
+  'By continuing, you confirm you are 13 or older, with a parent’s permission if you are under 16, and agree to the terms.': 'بالمتابعة، فإنك تؤكد أن عمرك 13 عامًا أو أكثر، وبإذن أحد الوالدين إذا كان عمرك أقل من 16 عامًا، وتوافق على الشروط.',
   'Not now': 'ليس الآن',
   'Not signed in.': 'لم تسجّل الدخول.',
   'Sign in to use study groups.': 'سجّل الدخول لاستخدام المجموعات الدراسية.',

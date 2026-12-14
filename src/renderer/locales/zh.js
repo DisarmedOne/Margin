@@ -539,7 +539,7 @@ export default {
   'Add card': '添加卡片',
   'Create your cards': '创建你的卡片',
   'A free Steelfable account is optional, except for study groups. New here? The same steps create one.': '免费的 Steelfable 账户是可选的，学习小组除外。第一次使用？按相同步骤即可创建账户。',
-  'By continuing, you confirm you are 18 or older and agree to the terms.': '继续即表示你确认已年满 18 岁，并同意条款。',
+  'By continuing, you confirm you are 13 or older, with a parent’s permission if you are under 16, and agree to the terms.': '继续即表示你确认已年满 13 岁（未满 16 岁需经父母同意），并同意相关条款。',
   'Not now': '暂不',
   'Not signed in.': '尚未登录。',
   'Sign in to use study groups.': '登录后即可使用学习小组。',

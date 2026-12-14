@@ -153,7 +153,7 @@ export default function signin(root, S, ctx) {
         h('h1.h1', {}, t('Sign in to Margin')),
         h('p.lede', {}, t('Margin needs a free Steelfable account. New here? The same steps create one.')),
         // Above the buttons, so the terms can be read before agreeing to them.
-        h('p.small', { style: 'color: var(--ink)' }, `${t('By continuing, you confirm you are 18 or older and agree to the terms.')} `, h('button.link.quiet', { type: 'button', onclick: () => window.margin.openTerms() }, t('Terms'))),
+        h('p.small', { style: 'color: var(--ink)' }, `${t('By continuing, you confirm you are 13 or older, with a parent’s permission if you are under 16, and agree to the terms.')} `, h('button.link.quiet', { type: 'button', onclick: () => window.margin.openTerms() }, t('Terms'))),
         holder,
         // Said before anyone gives an email address.
         h(
