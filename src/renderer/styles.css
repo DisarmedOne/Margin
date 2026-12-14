@@ -859,17 +859,62 @@ body.no-sidebar .sidebar { display: none; }
 .calc-formula span { white-space: nowrap; }
 .paper-source { display: grid; gap: var(--s2); max-width: 760px; margin: var(--s4) 0; }
 .paper-ai { color: var(--ink-2); }
-.me-scroll { overflow-x: auto; max-width: 900px; }
-.me-table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-.me-table th, .me-table td { padding: var(--s2) var(--s3) var(--s2) 0; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: middle; }
-.me-table th { font: 600 11px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
-.me-table .input { min-width: 150px; }
-.me-table .me-mark { width: 64px; min-width: 64px; text-align: center; }
-.me-need { font-family: var(--mono); white-space: nowrap; }
-.me-verdict { display: grid; gap: var(--s2); max-width: 640px; padding: var(--s4); border: 1px solid var(--rule); border-radius: var(--radius); }
-/* Onboarding: one question per step, choices as large buttons. */
-.schoolstep { width: min(560px, calc(100% - 32px)); }
-.school-body { display: grid; gap: 12px; }
-.school-list { display: grid; gap: var(--s2); max-height: 46vh; overflow-y: auto; }
-.school-list.row { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: 0; max-height: none; }
-.school-list:not(.row) .school-choice { justify-content: flex-start; text-align: left; }
+/* Me: the about-you steps and the marks table. */
+.me-card { max-width: 640px; padding: var(--s6); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); animation: enter var(--dur) ease-out; }
+.me-intro { display: grid; gap: var(--s3); border-left: 3px solid var(--accent); }
+.me-intro .h2, .me-intro p { margin: 0; }
+.school-progress { display: flex; gap: 6px; margin-bottom: var(--s5); }
+.school-progress i { flex: 1; height: 3px; background: var(--rule); transition: background 240ms ease-out; }
+.school-progress i.on { background: var(--accent); }
+.school-step { display: grid; gap: var(--s3); animation: step-in 260ms ease-out; }
+.school-step .h2, .school-step p { margin: 0; }
+.school-list { display: grid; gap: var(--s2); max-height: 44vh; overflow-y: auto; }
+.school-chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.school-in { animation: step-in 200ms ease-out; }
+.school-choice { min-height: 40px; padding: 0 var(--s4); text-align: left; font: 500 14px var(--sans); color: var(--ink-2); background: transparent; border: 1px solid var(--rule-strong); border-radius: var(--radius); cursor: pointer; transition: border-color 120ms, background 120ms, color 120ms; }
+.school-choice:hover { border-color: var(--ink); color: var(--ink); }
+.school-choice[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+.school-year { max-width: 120px; }
+.school-nav { margin-top: var(--s2); gap: var(--s5); }
+.school-saved { display: grid; justify-items: start; gap: var(--s2); }
+.school-saved .h2, .school-saved p { margin: 0; }
+.school-check svg { width: 48px; height: 48px; fill: none; stroke: var(--good); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; animation: pop 360ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+.school-check circle { stroke-dasharray: 132; stroke-dashoffset: 132; animation: draw 420ms ease-out forwards; }
+.school-check path { stroke-dasharray: 32; stroke-dashoffset: 32; animation: draw 260ms 320ms ease-out forwards; }
+@keyframes step-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { transform: scale(0.6); } to { transform: scale(1); } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .school-step, .school-in, .me-card, .school-check svg { animation: none; } .school-check circle, .school-check path { animation: none; stroke-dashoffset: 0; } }
+.nav .navdot { width: 7px; height: 7px; margin-left: auto; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.me-help { margin: 0 0 var(--s4); }
+.me-scroll { overflow-x: auto; max-width: 820px; }
+.me-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.me-table th, .me-table td { padding: 10px var(--s3) 10px 0; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.me-table thead th { padding-bottom: var(--s2); font: 600 11px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); border-bottom-color: var(--rule-strong); white-space: nowrap; }
+.me-table tbody th { font-weight: 600; color: var(--ink); min-width: 150px; }
+.me-note { display: block; margin-top: 2px; font: 400 12px/1.4 var(--sans); color: var(--ink-3); max-width: 240px; }
+.me-mark { width: 52px; height: 32px; padding: 0; text-align: center; font: 500 14px var(--mono); color: var(--ink); background: transparent; border: 1px solid var(--rule-strong); border-radius: var(--radius); }
+.me-mark:hover { border-color: var(--ink-3); }
+.me-mark:focus { outline: none; border-color: var(--accent); }
+.me-mark::placeholder { color: var(--ink-3); }
+.me-none { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.me-need { font-family: var(--mono); white-space: nowrap; color: var(--ink-2); }
+.me-final { font: 700 16px var(--mono); color: var(--ink); }
+.me-remove { width: 28px; height: 28px; border: 0; background: transparent; color: var(--ink-3); font-size: 16px; cursor: pointer; border-radius: var(--radius); opacity: 0; transition: opacity 120ms; }
+.me-table tr:hover .me-remove, .me-remove:focus-visible { opacity: 1; }
+.me-remove:hover { color: var(--ink); background: var(--sunken); }
+@media (hover: none) { .me-remove { opacity: 1; } }
+.me-addrow { margin: var(--s4) 0 var(--s7); gap: var(--s2); max-width: 420px; }
+.me-add { flex: 1; height: 36px; }
+.me-verdict { display: grid; gap: var(--s2); max-width: 640px; padding: var(--s5); border: 1px solid var(--rule); border-radius: var(--radius); }
+.me-verdict p { margin: 0; }
+@media (max-width: 600px) {
+  .me-card { padding: var(--s5); }
+  .me-table th, .me-table td { padding-right: var(--s2); }
+  .me-table tbody th { min-width: 84px; font-size: 13px; hyphens: auto; overflow-wrap: break-word; }
+  .me-table thead th { font-size: 10px; letter-spacing: 0.02em; white-space: normal; vertical-align: bottom; }
+  .me-need { font-size: 12px; }
+  .me-remove { width: 22px; }
+  .me-note { display: none; }
+  .me-mark { width: 44px; }
+}

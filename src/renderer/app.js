@@ -2,7 +2,7 @@ import { proName } from './plan.js';
 import { makeAccountSync } from './account-sync.js';
 import { proWall } from './pro-wall.js';
 import { askName } from './name-step.js';
-import { askSchool, KEY as SCHOOL_KEY } from './school-step.js';
+import { KEY as SCHOOL_KEY } from './school-step.js';
 import { makeTopbar } from './topbar.js';
 import { h, iconEl, api, toast, setSound, plain, sound } from './ui.js';
 import { t, tn, setLang } from './i18n.js';
@@ -15,7 +15,7 @@ import review from './views/review.js';
 import progress from './views/progress.js';
 import settings from './views/settings.js';
 import exams from './views/exams.js';
-import me, { saveMe } from './views/me.js';
+import me from './views/me.js';
 import signin from './views/signin.js';
 import add from './views/add.js';
 import practice from './views/practice.js';
@@ -53,6 +53,7 @@ const ctx = {
     const wanted = location.hash.slice(1);
     ctx.go({ name: ['today', 'library', 'review', 'bank', 'progress', 'me'].includes(wanted) ? wanted : 'today' });
   },
+  refreshNav: () => renderSidebar(),
   async refreshProfile() {
     S.profile = await api(window.margin.profile());
     renderSidebar();
@@ -128,26 +129,11 @@ const nameAsked = new Set();
 let nameDialog = null;
 function maybeAskName(state) {
   if (state.status === 'none') nameDialog?.close();
-  if (state.status === 'ok' && !state.data.needsName) maybeAskSchool();
   if (state.status !== 'ok' || !state.data.needsName || nameAsked.has(state.who) || ['level'].includes(S.route.name)) return;
   nameAsked.add(state.who);
   nameDialog = askName(async (value) => {
     await api(window.margin.saveName(value));
     accountSync.run({ force: true });
-  });
-}
-// After the name: country, school and subjects, once per device. Skipping counts as asked; the Me page asks again.
-function maybeAskSchool() {
-  if (nameDialog?.open || ['level'].includes(S.route.name)) return;
-  try {
-    if (localStorage.getItem(SCHOOL_KEY) || localStorage.getItem('margin.school.asked')) return;
-    localStorage.setItem('margin.school.asked', '1');
-  } catch {
-    return;
-  }
-  askSchool((value) => {
-    saveMe(value);
-    if (S.route.name === 'me') render();
   });
 }
 const accountSync = makeAccountSync({
@@ -196,6 +182,11 @@ function renderSidebar() {
   const side = document.getElementById('sidebar');
   if (!S.profile) return;
   const p = S.profile;
+  // A dot on Me until the learner has told Margin about their school.
+  let meNew = false;
+  try {
+    meNew = !localStorage.getItem(SCHOOL_KEY);
+  } catch {}
   const navItem = (name, label, ic, count) =>
     h(
       'button',
@@ -206,6 +197,7 @@ function renderSidebar() {
       iconEl(ic),
       label,
       count ? h('span.count', {}, count > 99 ? '99+' : count) : null,
+      name === 'me' && meNew ? h('span.navdot', { 'aria-label': t('New') }) : null,
     );
 
   const span = p.rank.next ? p.rank.next.xp - p.rank.floor : 1;
