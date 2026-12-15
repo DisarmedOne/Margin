@@ -94,23 +94,10 @@ export default function today(root, S, ctx) {
       h(
         'div.today-grid',
         {},
-        tile(t('Today'), h('p.big', {}, String(xp), h('small', {}, ` / ${goal} XP`)), bar(xp, goal), h('p.small', {}, xp >= goal ? t('Daily goal reached.') : t('{n} XP to today’s goal', { n: goal - xp }))),
-        tile(
-          t('Streak'),
-          h('p.big', {}, String(p.streak), h('small', {}, ` ${tn(p.streak, 'day|days')}`)),
-          h('p.small', {}, p.streak ? (xp > 0 ? t('Kept for today.') : t('Study today to keep it.')) : t('Finish a level to start one.')),
-        ),
+        tile(t('Today'), h('p.big', {}, String(xp), h('small', {}, ` / ${goal} XP`)), bar(xp, goal), h('p.small', {}, `${t('Streak')}: ${p.streak} ${tn(p.streak, 'day|days')}`)),
         examTile(exam),
         groupTile(group),
       ),
-      rest.length
-        ? h(
-            'section.today-steps',
-            {},
-            h('p.label', {}, t('Your plan for today')),
-            h('ul', {}, list.map((s, i) => h('li', {}, h('span.num', {}, String(i + 1)), h('span.stack', { style: '--gap: var(--s1)' }, h('b', {}, s.name), h('span.small', {}, s.note)), h('button.btn.sm.secondary', { onclick: s.go }, t('Start'))))),
-          )
-        : '',
       saved.length
         ? h(
             'section.today-steps',

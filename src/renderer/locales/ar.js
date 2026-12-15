@@ -890,4 +890,6 @@ export default {
   'Go to my material': 'الذهاب إلى موادي',
   'Add a paper to My material first.': 'أضف ورقة إلى موادي أولًا.',
   'Exams · practice questions': 'الامتحانات · أسئلة تدريبية',
+  'Profile': 'الملف الشخصي',
+  'School exams': 'امتحانات المدرسة',
 };

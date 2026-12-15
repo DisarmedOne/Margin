@@ -889,4 +889,6 @@ export default {
   'Go to my material': 'マイ教材へ',
   'Add a paper to My material first.': 'まずマイ教材に論文を追加してください。',
   'Exams · practice questions': '試験 · 練習問題',
+  'Profile': 'プロフィール',
+  'School exams': '学校の試験',
 };

@@ -910,4 +910,6 @@ export default {
   'Go to my material': 'Naar mijn stof',
   'Add a paper to My material first.': 'Voeg eerst een paper toe aan Mijn stof.',
   'Exams · practice questions': 'Examens · oefenvragen',
+  'Profile': 'Profiel',
+  'School exams': 'Eindexamens',
 };

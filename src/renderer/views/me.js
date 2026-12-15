@@ -62,7 +62,7 @@ export default function me(root, _state, ctx) {
     return h(
       'header.pagehead',
       {},
-      h('div.stack', {}, h('p.label', {}, t('Me')), h('h1.display', {}, S?.level ? t('Your school and marks') : t('About you')), who ? h('p.small', {}, who) : null),
+      h('div.stack', {}, h('p.label', {}, t('Profile')), h('h1.display', {}, S?.level ? t('Your school and marks') : t('About you')), who ? h('p.small', {}, who) : null),
       S ? h('button.btn.secondary.sm', { type: 'button', onclick: edit }, t('Change your school')) : null,
     );
   };

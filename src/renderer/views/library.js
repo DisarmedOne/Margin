@@ -1,6 +1,5 @@
 import { h, iconEl, api, ago, clock, toast, aiName, plain } from '../ui.js';
 import { t, tn } from '../i18n.js';
-import { inviteCard } from '../invite.js';
 
 export function nextChapter(p) {
   const n = p.outline.chapters.length;
@@ -72,13 +71,15 @@ export default function library(root, S, ctx) {
 // How many of the account's papers are used, beside what inviting friends earns.
 // Stays hidden if the server cannot be reached, and for accounts without a limit.
 function paperQuota() {
-  const box = h('section.quota', { style: 'display: none' });
-  const row = h('div.quota-row', {}, box);
+  const row = h('div.quota-line', { style: 'display: none' });
   window.margin.paperUsage().then((r) => {
     if (!r.ok || r.data.unlimited) return;
-    row.append(inviteCard());
     const { used, max } = r.data;
-    box.classList.toggle('full', used >= max);
+    // Papers from before the limit was lowered can leave someone above it.
+    row.replaceChildren(
+      h('span.small', {}, t('{n} of {max} free papers used', { n: Math.min(used, max), max })),
+    );
+    row.style.display = '';
     // At the limit, Add paper says so before the click: greyed, locked, and it opens the plans.
     const add = document.querySelector('.addpaper');
     if (add && used >= max) {
@@ -86,14 +87,6 @@ function paperQuota() {
       add.replaceChildren(iconEl('lock'), t('Add paper'));
       add.onclick = () => window.margin.openPricing();
     }
-    box.replaceChildren(
-      // Papers from before the limit was lowered can leave someone above it.
-      h('p.h3', {}, t('{n} of {max} free papers used', { n: Math.min(used, max), max })),
-      h('div.segments', { 'aria-hidden': 'true' }, Array.from({ length: max }, (_, i) => h(`i${i < used ? '.done' : ''}`))),
-      h('p.small', {}, t('Removing a paper does not free its place.')),
-      h('div', {}, h('button.btn.sm.secondary.buy', { type: 'button', onclick: () => window.margin.openPricing() }, t('Upgrade'))),
-    );
-    box.style.display = '';
   });
   return row;
 }

@@ -889,4 +889,6 @@ export default {
   'Go to my material': 'Materyallerime git',
   'Add a paper to My material first.': 'Önce Materyallerim bölümüne bir makale ekle.',
   'Exams · practice questions': 'Sınavlar · alıştırma soruları',
+  'Profile': 'Profil',
+  'School exams': 'Okul sınavları',
 };

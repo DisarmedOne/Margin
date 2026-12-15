@@ -889,4 +889,6 @@ export default {
   'Go to my material': '내 자료로 가기',
   'Add a paper to My material first.': '먼저 내 자료에 논문을 추가하세요.',
   'Exams · practice questions': '시험 · 연습 문제',
+  'Profile': '프로필',
+  'School exams': '학교 시험',
 };

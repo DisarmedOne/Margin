@@ -986,3 +986,5 @@ body.no-sidebar .sidebar { display: none; }
 .nav button:has(.navlock) { color: var(--ink-3); }
 .paper-grade.rolling { color: var(--ink); font-variant-numeric: tabular-nums; }
 .addpaper.locked { opacity: 0.55; }
+.bank-card.exam .mtitle { font: 600 26px/1.15 var(--serif); }
+.quota-line { display: flex; gap: var(--s4); align-items: center; margin-bottom: var(--s5); }

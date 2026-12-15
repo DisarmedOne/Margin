@@ -889,4 +889,6 @@ export default {
   'Go to my material': 'मेरी सामग्री पर जाएँ',
   'Add a paper to My material first.': 'पहले मेरी सामग्री में एक पेपर जोड़ें।',
   'Exams · practice questions': 'परीक्षाएँ · अभ्यास प्रश्न',
+  'Profile': 'प्रोफ़ाइल',
+  'School exams': 'स्कूल परीक्षाएँ',
 };

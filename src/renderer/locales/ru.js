@@ -890,4 +890,6 @@ export default {
   'Go to my material': 'К моим материалам',
   'Add a paper to My material first.': 'Сначала добавь работу в «Мои материалы».',
   'Exams · practice questions': 'Экзамены · тренировочные вопросы',
+  'Profile': 'Профиль',
+  'School exams': 'Школьные экзамены',
 };

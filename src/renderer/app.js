@@ -105,7 +105,7 @@ const ctx = {
   },
 };
 
-const PAGES = { today: 'Today', me: 'Me', bank: 'Search', library: 'Library', add: 'Library', review: 'Review', cards: 'Review', exams: 'Exams', practice: 'Study tools', groups: 'Groups', progress: 'Progress', settings: 'Settings' };
+const PAGES = { today: 'Today', me: 'Profile', bank: 'Exams', library: 'My material', add: 'My material', review: 'Review', cards: 'Review', exams: 'Planner', practice: 'Study tools', groups: 'Groups', progress: 'Progress', settings: 'Settings' };
 const pageTitle = (route) => {
   if (route.name === 'paper') {
     const paper = S.papers.find((p) => p.id === route.id);
@@ -213,15 +213,15 @@ function renderSidebar() {
     h(
       'nav.nav',
       { 'aria-label': t('Main') },
-      navItem('today', t('Today'), 'timer'),
+      navItem('today', t('Today'), 'sun'),
       navItem('bank', t('Exams'), 'exams'),
       navItem('library', t('My material'), 'library'),
       navItem('review', t('Review'), 'review', p.due),
-      navItem('exams', t('Planner'), 'progress'),
+      navItem('exams', t('Planner'), 'calendar'),
       navItem('practice', t('Study tools'), 'timer'),
       navItem('groups', t('Groups'), 'groups'),
       navItem('progress', t('Progress'), 'progress'),
-      navItem('me', t('Me'), 'progress'),
+      navItem('me', t('Profile'), 'person'),
       navItem('settings', t('Settings'), 'settings'),
     ),
     h(

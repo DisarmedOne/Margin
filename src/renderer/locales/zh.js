@@ -889,4 +889,6 @@ export default {
   'Go to my material': '前往我的资料',
   'Add a paper to My material first.': '请先在“我的资料”中添加一篇论文。',
   'Exams · practice questions': '考试 · 练习题',
+  'Profile': '个人资料',
+  'School exams': '学校考试',
 };

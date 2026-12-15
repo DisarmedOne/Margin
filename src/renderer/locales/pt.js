@@ -889,4 +889,6 @@ export default {
   'Go to my material': 'Ir para o meu material',
   'Add a paper to My material first.': 'Adiciona primeiro um artigo a O meu material.',
   'Exams · practice questions': 'Exames · perguntas de treino',
+  'Profile': 'Perfil',
+  'School exams': 'Exames escolares',
 };
