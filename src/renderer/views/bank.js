@@ -91,16 +91,22 @@ export default function bank(root, S, ctx) {
   const within = (at) => withinIn(index, at);
   const count = (exams) => tn(exams.reduce((n, e) => n + e.count, 0), '{n} question|{n} questions');
   const matches = (e) => `${L(e.title)} ${L(e.description)} ${Object.values(e.filters).flat().map(label).join(' ')}`.toLowerCase().includes(query.trim().toLowerCase());
-  const card = (title, lines, onclick, extra) => h('button.bank-card', { type: 'button', onclick, disabled: !onclick }, h('span.mtitle', {}, title), ...lines, extra ?? null);
+  const card = (title, lines, onclick, extra, cls = '') => h('button.bank-card' + cls, { type: 'button', onclick, disabled: !onclick }, h('span.mtitle', {}, title), ...lines, extra ?? null);
   const examCard = (e) =>
-    h('div.bank-item', {}, card(L(e.title), [h('span.small', {}, L(e.description)), h('span.label', {}, [tn(e.sets.length, '{n} part|{n} parts'), count([e])].join(' · '))], () => showExam(e)), bookmarkBtn({ exam: e.id }));
+    h('div.bank-item', {}, card(L(e.title), [h('span.small', {}, L(e.description)), h('span.label', {}, [tn(e.sets.length, '{n} part|{n} parts'), count([e])].join(' · '))], () => { showExam(e); whoosh(1); }), bookmarkBtn({ exam: e.id }));
+  // A short slide when moving inside Search: in from the right going deeper, from the left going back.
+  const whoosh = (dir) => {
+    if (!document.documentElement.classList.contains('reduce-motion')) page.animate([{ opacity: 0, transform: `translateX(${dir * 32}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  };
   const go = (at) => {
+    const dir = at.length < path.length ? -1 : 1;
     path.length = 0;
     path.push(...at);
     query = '';
     landing = false;
     store('path', at);
     browse();
+    whoosh(dir);
   };
 
   // ---------- bookmarks ----------
@@ -225,7 +231,7 @@ export default function bank(root, S, ctx) {
     exam.whole = await api(window.margin.bankSet(exam.id));
     return exam.whole;
   }
-  const head = (label, title, back, extra) => h('header.pagehead', {}, h('div.stack', {}, h('p.label', {}, label), h('h1.h2', {}, title)), h('div.row', {}, h('button.btn.secondary.sm', { onclick: back }, iconEl('back'), t('Back')), extra ?? null));
+  const head = (label, title, back, extra) => h('header.pagehead', {}, h('div.stack', {}, h('p.label', {}, label), h('h1.h2', {}, title)), h('div.row', {}, h('button.btn.secondary.sm', { onclick: () => { back(); whoosh(-1); } }, iconEl('back'), t('Back')), extra ?? null));
   // A part's learning path: its lessons in order, then any topic that has questions but no lesson.
   const pathOf = (whole, part) => {
     const qs = whole.questions.filter((q) => q.set === part.id);
@@ -243,13 +249,13 @@ export default function bank(root, S, ctx) {
         'header.pagehead',
         {},
         h('div.stack', {}, h('p.label', {}, t('Search · practice questions')), h('h1.display', {}, L(exam.title)), h('p.small', {}, L(exam.description))),
-        h('div.row', {}, h('button.btn.secondary.sm', { onclick: browse }, iconEl('back'), t('Back')), bookmarkBtn({ exam: exam.id })),
+        h('div.row', {}, h('button.btn.secondary.sm', { onclick: () => { browse(); whoosh(-1); } }, iconEl('back'), t('Back')), bookmarkBtn({ exam: exam.id })),
       ),
       h('div.row', { style: 'margin-bottom: var(--s6)' }, h('button.btn.lg', { onclick: () => start(exam, exam) }, t('Practise everything'), iconEl('arrow')), h('button.btn.secondary', { onclick: () => allLessons(exam) }, t('All explanations'))),
-      exam.papers ? h('p.label', { style: 'margin-bottom: var(--s3)' }, t('Practice exams')) : null,
-      exam.papers ? h('div.bank-parts', { style: 'margin-bottom: var(--s6)' }, exam.papers.map((p) => card(L(p.title), [h('span.label', {}, [p.official ? t('Official exam') : p.pro ? 'Pro' : t('Free'), tn(p.questions, '{n} question|{n} questions'), tn(p.minutes, '{n} minute|{n} minutes')].join(' · '))], () => openPaper(exam, p)))) : null,
       h('p.label', { style: 'margin-bottom: var(--s3)' }, t('Parts')),
       parts,
+      exam.papers ? h('p.label', { style: 'margin: var(--s6) 0 var(--s3)' }, t('Practice exams')) : null,
+      exam.papers ? h('div.bank-parts', {}, exam.papers.map((p) => card(L(p.title), [h('span.label', {}, [p.official ? t('Official exam') : p.pro ? null : t('Free'), tn(p.questions, '{n} question|{n} questions'), tn(p.minutes, '{n} minute|{n} minutes')].filter(Boolean).join(' · ')), p.pro ? h('span.label.probadge', {}, iconEl('lock'), 'Pro') : null], () => openPaper(exam, p), null, p.pro && S.planName === null ? '.locked' : ''))) : null,
     );
     wholeSet(exam)
       .then((whole) => alive && open === exam && !run && parts.replaceChildren(...exam.sets.map((c) => partCard(exam, c, whole))))

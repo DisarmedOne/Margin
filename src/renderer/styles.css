@@ -977,3 +977,10 @@ body.no-sidebar .sidebar { display: none; }
 .toast { opacity: 0; transition: opacity 360ms var(--ease), display 360ms allow-discrete; }
 .toast.show { opacity: 1; }
 .calc button:not(.btn), .paper-sq { transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+
+/* Pro items on the free plan: greyed, with a lock, so nobody clicks them by surprise. */
+.bank-card.locked { opacity: 0.55; }
+.probadge { display: inline-flex; align-items: center; gap: 4px; }
+.probadge svg, .navlock svg { width: 13px; height: 13px; }
+.navlock { margin-left: auto; display: inline-flex; color: var(--ink-3); }
+.nav button:has(.navlock) { color: var(--ink-3); }

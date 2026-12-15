@@ -198,6 +198,7 @@ function renderSidebar() {
       iconEl(ic),
       label,
       count ? h('span.count', {}, count > 99 ? '99+' : count) : null,
+      PRO_SCREENS.includes(name) && S.planName === null ? h('span.navlock', { title: 'Steelfable Pro', 'aria-label': 'Steelfable Pro' }, iconEl('lock')) : null,
       name === 'me' && meNew ? h('span.navdot', { 'aria-label': t('New') }) : null,
     );
 

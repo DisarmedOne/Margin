@@ -287,7 +287,7 @@ export default function settings(root, S, ctx) {
         row(
           t('Flashcards'),
           S.profile.deckSize ? t('Save your review deck as a CSV file, for Anki, a spreadsheet or a backup.') : t('No flashcards yet. Finish a level to start your deck.'),
-          button(t('Export flashcards'), exportCards, { disabled: !S.profile.deckSize }),
+          button(S.planName === null ? [iconEl('lock'), ' ', t('Export flashcards')] : t('Export flashcards'), exportCards, { disabled: !S.profile.deckSize, style: S.planName === null ? 'opacity: 0.55' : null }),
         ),
   ];
 
