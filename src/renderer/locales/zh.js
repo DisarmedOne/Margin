@@ -883,4 +883,10 @@ export default {
   "Finish a level to start one.": "完成一个关卡即可开始。",
   "Your plan for today": "今日计划",
   "day|days": {"one":"天","other":"天"},
+  'My material': '我的资料',
+  'Planner': '计划',
+  'Back to my material': '返回我的资料',
+  'Go to my material': '前往我的资料',
+  'Add a paper to My material first.': '请先在“我的资料”中添加一篇论文。',
+  'Exams · practice questions': '考试 · 练习题',
 };

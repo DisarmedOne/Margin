@@ -54,7 +54,7 @@ export default function review(root, S, ctx) {
               {},
               t('Finish a chapter and its key ideas land here, along with every question you missed or guessed. They come back a day later, then a week, then a month, each time just before you would forget.'),
             ),
-            h('div.row', { style: 'margin-top: var(--s3)' }, h('button.btn', { onclick: () => ctx.go({ name: 'library' }) }, t('Go to your library')), createCards()),
+            h('div.row', { style: 'margin-top: var(--s3)' }, h('button.btn', { onclick: () => ctx.go({ name: 'library' }) }, t('Go to my material')), createCards()),
           ),
           h(
             'aside',
@@ -321,7 +321,7 @@ export default function review(root, S, ctx) {
       h(
         'div.row',
         { style: 'margin-top: var(--s6); gap: var(--s5)' },
-        h('button.btn', { onclick: () => ctx.go({ name: 'library' }) }, t('Back to library')),
+        h('button.btn', { onclick: () => ctx.go({ name: 'library' }) }, t('Back to my material')),
         p.due
           ? h('button.btn.secondary', { onclick: () => ctx.go({ name: 'review' }) }, tn(p.due, '{n} more due|{n} more due'))
           : h('p.small', {}, p.nextDue ? t('Next card due {when}.', { when: when(p.nextDue) }) : ''),

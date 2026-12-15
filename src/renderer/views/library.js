@@ -29,10 +29,10 @@ export default function library(root, S, ctx) {
       h(
         'div.stack',
         {},
-        h('p.label', {}, `${t('Library')} · ${tn(finishedChapters, '{n} chapter finished|{n} chapters finished')}`),
+        h('p.label', {}, `${t('My material')} · ${tn(finishedChapters, '{n} chapter finished|{n} chapters finished')}`),
         h('h1.h1', {}, t('Your papers')),
       ),
-      h('button.btn', { onclick: ctx.addPaper }, iconEl('plus'), t('Add paper')),
+      h('button.btn.addpaper', { onclick: ctx.addPaper }, iconEl('plus'), t('Add paper')),
     ),
     paperQuota(),
   );
@@ -79,6 +79,13 @@ function paperQuota() {
     row.append(inviteCard());
     const { used, max } = r.data;
     box.classList.toggle('full', used >= max);
+    // At the limit, Add paper says so before the click: greyed, locked, and it opens the plans.
+    const add = document.querySelector('.addpaper');
+    if (add && used >= max) {
+      add.classList.add('secondary', 'locked');
+      add.replaceChildren(iconEl('lock'), t('Add paper'));
+      add.onclick = () => window.margin.openPricing();
+    }
     box.replaceChildren(
       // Papers from before the limit was lowered can leave someone above it.
       h('p.h3', {}, t('{n} of {max} free papers used', { n: Math.min(used, max), max })),

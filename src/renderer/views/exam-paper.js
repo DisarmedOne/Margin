@@ -1,4 +1,4 @@
-import { h, api, toast, iconEl } from '../ui.js';
+import { h, api, toast, iconEl, sound } from '../ui.js';
 import { t, tn, getLang } from '../i18n.js';
 import { reportBtn } from '../report.js';
 import { calculator } from '../calculator.js';
@@ -226,6 +226,29 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
     const grid = h('nav.paper-grid', { 'aria-label': t('Questions') });
     const body = h('div');
     let at = 0;
+    // The grade rattles through numbers, slower and slower, then lands.
+    const scramble = () => {
+      const el = total.querySelector('.paper-grade');
+      const done = () => total.classList.add('revealed');
+      if (!el || document.documentElement.classList.contains('reduce-motion')) return done();
+      const grade = el.textContent;
+      el.classList.add('rolling');
+      let wait = 40;
+      const tick = () => {
+        if (!el.isConnected) return;
+        if (wait > 190) {
+          el.textContent = grade;
+          el.classList.remove('rolling');
+          sound.done();
+          return done();
+        }
+        el.textContent = grade.replace(/\d/g, () => Math.floor(Math.random() * 10));
+        sound.flip();
+        wait *= 1.08;
+        setTimeout(tick, wait);
+      };
+      tick();
+    };
     const tally = () => {
       const by = (s) => questions.filter((q) => status(q) === s).length;
       const open = by('open');
@@ -245,7 +268,7 @@ export default async function examPaper({ page, meta, title, examTitle, sums, ba
         total.replaceChildren(
           h('p.h2', {}, t('Everything is marked.')),
           legend,
-          h('div.row', {}, h('button.btn.lg', { type: 'button', onclick: () => ((state.revealed = true), save(), tally(), total.classList.add('revealed')) }, t('Reveal your grade'))),
+          h('div.row', {}, h('button.btn.lg', { type: 'button', onclick: () => ((state.revealed = true), save(), tally(), scramble()) }, t('Reveal your grade'))),
         );
       } else {
         const g = grade(score, max, paper.marks);

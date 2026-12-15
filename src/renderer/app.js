@@ -109,7 +109,7 @@ const PAGES = { today: 'Today', me: 'Me', bank: 'Search', library: 'Library', ad
 const pageTitle = (route) => {
   if (route.name === 'paper') {
     const paper = S.papers.find((p) => p.id === route.id);
-    return paper?.outline?.title ? plain(paper.outline.title) : t('Library');
+    return paper?.outline?.title ? plain(paper.outline.title) : t('My material');
   }
   return PAGES[route.name] ? t(PAGES[route.name]) : '';
 };
@@ -214,10 +214,10 @@ function renderSidebar() {
       'nav.nav',
       { 'aria-label': t('Main') },
       navItem('today', t('Today'), 'timer'),
-      navItem('bank', t('Search'), 'search'),
-      navItem('library', t('Library'), 'library'),
+      navItem('bank', t('Exams'), 'exams'),
+      navItem('library', t('My material'), 'library'),
       navItem('review', t('Review'), 'review', p.due),
-      navItem('exams', t('Exams'), 'exams'),
+      navItem('exams', t('Planner'), 'progress'),
       navItem('practice', t('Study tools'), 'timer'),
       navItem('groups', t('Groups'), 'groups'),
       navItem('progress', t('Progress'), 'progress'),

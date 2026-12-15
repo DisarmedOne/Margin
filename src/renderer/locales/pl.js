@@ -884,4 +884,10 @@ export default {
   "Finish a level to start one.": "Ukończ poziom, aby ją rozpocząć.",
   "Your plan for today": "Twój plan na dziś",
   "day|days": {"one":"dzień","few":"dni","many":"dni","other":"dnia"},
+  'My material': 'Moje materiały',
+  'Planner': 'Planer',
+  'Back to my material': 'Wróć do moich materiałów',
+  'Go to my material': 'Przejdź do moich materiałów',
+  'Add a paper to My material first.': 'Najpierw dodaj tekst do Moich materiałów.',
+  'Exams · practice questions': 'Egzaminy · pytania ćwiczeniowe',
 };

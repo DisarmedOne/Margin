@@ -181,7 +181,7 @@ export default function bank(root, S, ctx) {
     page.replaceChildren();
     const first = !path.length;
     if (!index?.exams.length) {
-      page.append(h('header.pagehead', {}, h('div.stack', {}, h('p.label', {}, t('Search · practice questions')), h('h1.display', {}, t('Find an exam to practise.')))));
+      page.append(h('header.pagehead', {}, h('div.stack', {}, h('p.label', {}, t('Exams · practice questions')), h('h1.display', {}, t('Find an exam to practise.')))));
       page.append(
         index
           ? h('div.empty', {}, h('div.stack', {}, h('h2.h2', {}, t('Nothing here yet.')), h('p.lede', {}, t('Practice questions could not be loaded. Check your internet connection and open Search again.'))))
@@ -195,7 +195,7 @@ export default function bank(root, S, ctx) {
       h(
         'header.pagehead',
         {},
-        h('div.stack', {}, h('p.label', {}, first ? t('Search · practice questions') : path.map(([, v]) => label(v)).join(' · ')), h('h1.display', {}, title)),
+        h('div.stack', {}, h('p.label', {}, first ? t('Exams · practice questions') : path.map(([, v]) => label(v)).join(' · ')), h('h1.display', {}, title)),
         first
           ? null
           : h('div.row', {}, h('button.btn.secondary.sm', { type: 'button', onclick: () => go(path.slice(0, -1)) }, iconEl('back'), t('Back'))),
@@ -248,7 +248,7 @@ export default function bank(root, S, ctx) {
       h(
         'header.pagehead',
         {},
-        h('div.stack', {}, h('p.label', {}, t('Search · practice questions')), h('h1.display', {}, L(exam.title)), h('p.small', {}, L(exam.description))),
+        h('div.stack', {}, h('p.label', {}, t('Exams · practice questions')), h('h1.display', {}, L(exam.title)), h('p.small', {}, L(exam.description))),
         h('div.row', {}, h('button.btn.secondary.sm', { onclick: () => { browse(); whoosh(-1); } }, iconEl('back'), t('Back')), bookmarkBtn({ exam: exam.id })),
       ),
       h('div.row', { style: 'margin-bottom: var(--s6)' }, h('button.btn.lg', { onclick: () => start(exam, exam) }, t('Practise everything'), iconEl('arrow')), h('button.btn.secondary', { onclick: () => allLessons(exam) }, t('All explanations'))),

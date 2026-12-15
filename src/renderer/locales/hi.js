@@ -883,4 +883,10 @@ export default {
   "Finish a level to start one.": "शुरू करने के लिए एक लेवल पूरा करें।",
   "Your plan for today": "आज की आपकी योजना",
   "day|days": {"one":"दिन","other":"दिन"},
+  'My material': 'मेरी सामग्री',
+  'Planner': 'प्लानर',
+  'Back to my material': 'मेरी सामग्री पर वापस',
+  'Go to my material': 'मेरी सामग्री पर जाएँ',
+  'Add a paper to My material first.': 'पहले मेरी सामग्री में एक पेपर जोड़ें।',
+  'Exams · practice questions': 'परीक्षाएँ · अभ्यास प्रश्न',
 };

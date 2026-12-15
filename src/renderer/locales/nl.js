@@ -904,4 +904,10 @@ export default {
   "Finish a level to start one.": "Maak een level af om er een te beginnen.",
   "Your plan for today": "Je plan voor vandaag",
   "day|days": {"one":"dag","other":"dagen"},
+  'My material': 'Mijn stof',
+  'Planner': 'Planner',
+  'Back to my material': 'Terug naar mijn stof',
+  'Go to my material': 'Naar mijn stof',
+  'Add a paper to My material first.': 'Voeg eerst een paper toe aan Mijn stof.',
+  'Exams · practice questions': 'Examens · oefenvragen',
 };

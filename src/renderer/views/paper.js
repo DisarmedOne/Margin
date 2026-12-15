@@ -6,7 +6,7 @@ export default function paper(root, S, ctx) {
   const p = S.papers.find((x) => x.id === S.route.id);
   const page = h('div.page');
   root.append(page);
-  const back = h('button.btn.ghost.sm.back', { onclick: () => ctx.go({ name: 'library' }) }, iconEl('back'), t('Library'));
+  const back = h('button.btn.ghost.sm.back', { onclick: () => ctx.go({ name: 'library' }) }, iconEl('back'), t('My material'));
   page.append(back);
 
   if (!p) {
@@ -15,7 +15,7 @@ export default function paper(root, S, ctx) {
         'div.quiet-empty',
         {},
         h('p.h3', {}, t('This paper is no longer in your library.')),
-        h('button.btn', { onclick: () => ctx.go({ name: 'library' }) }, t('Back to library')),
+        h('button.btn', { onclick: () => ctx.go({ name: 'library' }) }, t('Back to my material')),
       ),
     );
     return;

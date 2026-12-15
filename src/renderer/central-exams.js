@@ -32,7 +32,7 @@ export function myCentralExams(now = new Date()) {
     .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
   // VMBO basis and kader (and every profielvak) sit their exam on a day the school picks within a window.
   const flex = vmbo ? names.filter((n) => !fixed[n] && (n === 'Profielvak' || me.level !== 'vmbo-gt')) : [];
-  return { year, later: false, exams, flex, window: table.flex };
+  return { year, later: false, level: me.level, exams, flex, window: table.flex };
 }
 
 // Whole days from today to a "YYYY-MM-DD" date, by the calendar, not by hours.

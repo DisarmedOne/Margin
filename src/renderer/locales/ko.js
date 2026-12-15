@@ -883,4 +883,10 @@ export default {
   "Finish a level to start one.": "레벨 하나를 끝내면 시작돼요.",
   "Your plan for today": "오늘의 계획",
   "day|days": {"one":"일","other":"일"},
+  'My material': '내 자료',
+  'Planner': '플래너',
+  'Back to my material': '내 자료로 돌아가기',
+  'Go to my material': '내 자료로 가기',
+  'Add a paper to My material first.': '먼저 내 자료에 논문을 추가하세요.',
+  'Exams · practice questions': '시험 · 연습 문제',
 };

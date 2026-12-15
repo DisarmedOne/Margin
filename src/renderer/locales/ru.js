@@ -884,4 +884,10 @@ export default {
   "Finish a level to start one.": "Пройди уровень, чтобы начать серию.",
   "Your plan for today": "Твой план на сегодня",
   "day|days": {"one":"день","few":"дня","many":"дней","other":"дня"},
+  'My material': 'Мои материалы',
+  'Planner': 'Планировщик',
+  'Back to my material': 'Назад к моим материалам',
+  'Go to my material': 'К моим материалам',
+  'Add a paper to My material first.': 'Сначала добавь работу в «Мои материалы».',
+  'Exams · practice questions': 'Экзамены · тренировочные вопросы',
 };

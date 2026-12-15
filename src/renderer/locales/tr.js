@@ -883,4 +883,10 @@ export default {
   "Finish a level to start one.": "Başlatmak için bir seviye bitir.",
   "Your plan for today": "Bugünkü planın",
   "day|days": {"one":"gün","other":"gün"},
+  'My material': 'Materyallerim',
+  'Planner': 'Planlayıcı',
+  'Back to my material': 'Materyallerime dön',
+  'Go to my material': 'Materyallerime git',
+  'Add a paper to My material first.': 'Önce Materyallerim bölümüne bir makale ekle.',
+  'Exams · practice questions': 'Sınavlar · alıştırma soruları',
 };

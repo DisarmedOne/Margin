@@ -883,4 +883,10 @@ export default {
   "Finish a level to start one.": "レベルを1つ終えると始まります。",
   "Your plan for today": "今日の計画",
   "day|days": {"one":"日","other":"日"},
+  'My material': 'マイ教材',
+  'Planner': 'プランナー',
+  'Back to my material': 'マイ教材に戻る',
+  'Go to my material': 'マイ教材へ',
+  'Add a paper to My material first.': 'まずマイ教材に論文を追加してください。',
+  'Exams · practice questions': '試験 · 練習問題',
 };

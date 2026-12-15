@@ -884,4 +884,10 @@ export default {
   "Finish a level to start one.": "أنهِ مستوى لتبدأ واحدة.",
   "Your plan for today": "خطتك لليوم",
   "day|days": {"one":"يوم","other":"أيام"},
+  'My material': 'موادي',
+  'Planner': 'المخطط',
+  'Back to my material': 'العودة إلى موادي',
+  'Go to my material': 'الذهاب إلى موادي',
+  'Add a paper to My material first.': 'أضف ورقة إلى موادي أولًا.',
+  'Exams · practice questions': 'الامتحانات · أسئلة تدريبية',
 };

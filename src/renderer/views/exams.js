@@ -45,16 +45,24 @@ export default function exams(root, S, ctx) {
 
   const head = (label, title, side) => h('header.pagehead', {}, h('div.stack', {}, h('p.label', {}, label), h('h1.h1', {}, title)), side);
   const bar = (done, total) => h('div.mini-bar', {}, h('i', { style: `width:${total ? (done / total) * 100 : 0}%` }));
-  const back = () => h('button.btn.ghost.sm.back', { onclick: () => open(null) }, iconEl('back'), t('Exams'));
+  const back = () => h('button.btn.ghost.sm.back', { onclick: () => open(null) }, iconEl('back'), t('Planner'));
   const paperTitle = (id) => plain(S.papers.find((p) => p.id === id)?.outline?.title ?? '');
   const chapterTitle = (id, ch) => plain(S.papers.find((p) => p.id === id)?.outline?.chapters[ch]?.title ?? '');
 
   // ---------- the central exams, from the Me page ----------
   // For learners in one of the two exam years of a Dutch secondary school: their own subjects' dates.
+  // Plan opens the subject's own page: every chapter to learn, ticked off as the learner goes.
+  async function chapters(subject) {
+    const prefix = { havo: 'HAVO', vwo: 'VWO', 'vmbo-bb': 'VMBO BB', 'vmbo-kb': 'VMBO KB', 'vmbo-gt': 'VMBO GL/TL' }[myCentralExams()?.level];
+    // The Me page's short names, where the bank's titles differ.
+    const alias = { 'Nask 1': 'Natuur- en scheikunde 1', 'Nask 2': 'Natuur- en scheikunde 2 (NaSk 2)', ...(prefix?.startsWith('VMBO') && { Geschiedenis: 'Geschiedenis en staatsinrichting' }), ...(prefix !== 'VMBO GL/TL' && { 'Nask 1': 'NaSk 1' }) };
+    const index = await api(window.margin.bankIndex()).catch(() => null);
+    if (alive) ctx.go({ name: 'bank', exam: index?.exams.find((e) => e.title.nl === `${prefix} ${alias[subject] ?? subject}`)?.id });
+  }
+
   function centralExams() {
     const ce = myCentralExams();
     if (!ce) return null;
-    const ready = S.papers.some((p) => p.status === 'ready');
     const rows = ce.exams.filter((x) => daysTo(x.date) >= 0);
     const short = (key) => {
       const [y, m, d] = key.split('-').map(Number);
@@ -76,7 +84,7 @@ export default function exams(root, S, ctx) {
                   {},
                   h('span.stack', { style: '--gap: 2px' }, h('b', {}, x.subject), h('span.small', {}, `${longDate(x.date)} · ${x.start}–${x.end}`)),
                   h('span.label.when', {}, countdown(daysTo(x.date))),
-                  ready ? h('button.btn.secondary.sm', { type: 'button', onclick: () => form({ name: t('{subject} central exam', { subject: x.subject }), date: x.date }) }, t('Plan')) : null,
+                  h('button.btn.secondary.sm', { type: 'button', onclick: () => chapters(x.subject) }, t('Plan')),
                 ),
               ),
             )
@@ -103,14 +111,14 @@ export default function exams(root, S, ctx) {
           h(
             'div.stack',
             {},
-            h('p.label', {}, t('Exams')),
+            h('p.label', {}, t('Planner')),
             h('h1.display', {}, ce ? t('Plan your studying.') : t('No exam on the calendar.')),
             h('p.lede', {}, t('Pick a date and the papers on it. Margin tells you what to study each day, and ends with a practice exam.')),
-            ready ? null : h('p.body', {}, t('Add a paper to your library first.')),
+            ready ? null : h('p.body', {}, t('Add a paper to My material first.')),
             h(
               'div.row',
               { style: 'margin-top: var(--s3)' },
-              ready ? h('button.btn', { onclick: () => form() }, iconEl('plus'), t('New exam')) : h('button.btn', { onclick: () => ctx.go({ name: 'library' }) }, t('Go to your library')),
+              ready ? h('button.btn', { onclick: () => form() }, iconEl('plus'), t('New exam')) : h('button.btn', { onclick: () => ctx.go({ name: 'library' }) }, t('Go to my material')),
             ),
           ),
           h(
@@ -131,7 +139,7 @@ export default function exams(root, S, ctx) {
       return;
     }
     page.replaceChildren(
-      head(t('Exams'), t('Your exams'), ready ? h('button.btn', { onclick: () => form() }, iconEl('plus'), t('New exam')) : null),
+      head(t('Planner'), t('Your exams'), ready ? h('button.btn', { onclick: () => form() }, iconEl('plus'), t('New exam')) : null),
       ce ?? '',
       h(
         'ul.examlist',
@@ -165,7 +173,7 @@ export default function exams(root, S, ctx) {
     const submit = h('button.btn', { type: 'submit' }, exam?.id ? t('Save changes') : t('Make my plan'));
     page.replaceChildren(
       back(),
-      head(t('Exams'), exam?.id ? t('Edit exam') : t('New exam')),
+      head(t('Planner'), exam?.id ? t('Edit exam') : t('New exam')),
       h(
         'form.examform',
         {
@@ -410,7 +418,7 @@ export default function exams(root, S, ctx) {
     root.scrollTop = 0;
   }
 
-  page.append(head(t('Exams'), t('Your exams')));
+  page.append(head(t('Planner'), t('Your exams')));
   api(window.margin.listExams())
     .then((data) => {
       if (!alive) return;
