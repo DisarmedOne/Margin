@@ -65,7 +65,7 @@
       { kind: 'cloze', prompt: 'The benefit of practising recall over re-reading is called the ____ effect.', options: ['testing', 'spacing', 'generation', 'primacy'], answerIndex: 0, explanation: 'The testing effect. Spacing is a related but separate finding about when you study.' },
       { kind: 'spot', prompt: 'Which of these statements does the paper NOT support?', options: ['Recall practice slows forgetting', 'Re-reading feels more effective than it is', 'Testing only helps if you get feedback on every answer', 'Delay changes which method looks best'], answerIndex: 2, explanation: 'The study found benefits from recall even without feedback, so the third statement is not supported.' },
     ],
-    teachBack: { prompt: 'Explain to a friend why quizzing yourself beats re-reading, even though re-reading feels better.', keyPoints: ['Recall strengthens memory', 'Re-reading creates false fluency', 'Benefit shows after a delay', 'Students mispredict'] },
+    teachBack: { prompt: 'Why does quizzing yourself work better than re-reading?', keyPoints: ['Recall strengthens memory', 'Re-reading creates false fluency'] },
     boss: [
       { kind: 'choice', prompt: 'A teacher gives a short quiz at the end of each lesson and finds scores the next morning are no better than with a review sheet. What does the paper suggest?', options: ['Quizzes do not work for this class', 'Check retention after a week before deciding', 'Switch to review sheets', 'Make the quizzes harder'], answerIndex: 1, explanation: 'Testing advantages often appear only after longer delays, so a next-day check can hide them.' },
     ],
