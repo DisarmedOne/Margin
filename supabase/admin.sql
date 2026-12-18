@@ -341,7 +341,10 @@ begin
         'role', (select role from public.admins m where m.user_id = a.id),
         'sessions', (select count(*) from auth.sessions s where s.user_id = a.id),
         'papers', case when coalesce(a.email, '') = '' then 0 else public.paper_count(public.paper_email_key(a.email)) end,
-        'paperMax', public.paper_max(),
+        'paperMax', case when coalesce(a.email, '') = '' then public.paper_max() else public.paper_limit(public.paper_email_key(a.email)) end,
+        -- XP from Margin's synced progress; null for accounts that never synced
+        'xp', (select case when jsonb_typeof(y.data -> 'profile' -> 'xp') = 'number' then (y.data -> 'profile' ->> 'xp')::numeric end
+                 from public.study_sync y where y.user_id = a.id),
         'unlimited', exists (select 1 from public.paper_unlimited p where p.user_id = a.id),
         'paid', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'products', s.products, 'status', s.status, 'paidUntil', s.paid_until, 'renews', s.renews,
               'active', exists (select 1 from public.plan_access(a.id) x where x.paid)) order by s.id)
